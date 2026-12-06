@@ -31,9 +31,26 @@ SITE_URL=https://theorama.example/ npm run build:production
 - Set `SITE_URL` to the real public HTTPS address. Include the public subdirectory in that address when deploying under one. Local builds without `SITE_URL` discourage indexing.
 - Publish only `dist/` on a static host. Serve directory index files, forward HTTP to HTTPS, and return `404.html` with status 404 for unknown routes. The output includes `sitemap.xml`, `robots.txt`, and canonical article URLs.
 - Apply the generated `_headers` rules or translate them to the host’s configuration. Versioned assets use immutable caching. The release manifest bypasses caches so an open page can offer **Load update**. Enable gzip or Brotli on the host.
-- Enable atomic deployments and retain the last good deployment. On GitHub, setting the repository variable `SITE_URL` enables a production artifact on verified main builds. The hosting service can run the same production command from the approved main branch.
+- Enable atomic deployments and retain the last good deployment. On GitHub, setting the repository variable `SITE_URL` enables a production artifact on verified main builds. Publishing the Cloudflare Worker uses the tag-only release workflow below.
 - After deployment, check the public homepage, a direct article link, a missing URL, cache headers, and `sitemap.xml`. Verify the domain and submit the sitemap in Search Console.
 - Before enabling ads, reserve layout space and confirm publisher and consent requirements. Keep notes isolated from third-party scripts that run with access to same-origin storage.
+
+## Cloudflare releases
+
+Production address: <https://theorama.karplabs.in/>. The `theorama` Worker serves the generated `dist/` as static assets, including custom 404 responses and the generated cache and security headers. Manage the custom domain in the Cloudflare dashboard; the Wrangler configuration deliberately omits routes and disables `workers.dev` and preview URLs so releases preserve that dashboard-managed domain.
+
+The `.github/workflows/deploy.yml` workflow runs only when a tag is pushed. It checks that the tagged commit belongs to `main`, validates the source, runs the build tests, builds with the production address, and deploys that exact commit. Ordinary branch commits and pull requests do not deploy. The separate verification workflow can still run on commits and pull requests.
+
+Before the first release, create the Worker and attach its custom domain in the Cloudflare dashboard. Disable Cloudflare's automatic production and preview builds so that GitHub Actions is the only release trigger. Add `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` as GitHub Actions repository secrets, scoped to the owning Cloudflare account and the deployment permissions needed by this static Worker. Keep their values out of source and documentation.
+
+After those settings are verified, create an annotated tag on the approved `main` commit and push that tag:
+
+```sh
+git tag -a v0.1.0 -m "Theorama v0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+Use a new tag for each release and do not move a published tag. Wait for **Deploy Theorama release** to succeed, then check the homepage, a direct article URL, a missing URL, `sitemap.xml`, and cache headers. A failed validation or deployment leaves the last successful release live.
 
 ## Source files
 
