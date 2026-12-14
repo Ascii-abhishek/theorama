@@ -83,48 +83,79 @@ try {
     assert.equal(response.status(), 404);
   }, { javaScriptEnabled: false });
 
-  await check("the hero book turns through its plates and returns to the opening artwork", async (page) => {
+  await check("the hero book pairs the artwork on each spread and restores the opening page", async (page) => {
     const requested = [];
     page.on("request", (request) => requested.push(request.url()));
     await page.goto(origin);
     const book = page.locator(".atlas-intro");
-    const prev = book.getByRole("button", { name: "Previous artwork" });
-    const next = book.getByRole("button", { name: "Next artwork" });
-    const home = book.getByRole("button", { name: "Return to the first artwork" });
+    const prev = book.getByRole("button", { name: "Previous spread" });
+    const next = book.getByRole("button", { name: "Next spread" });
+    const home = book.getByRole("button", { name: "Return to the opening spread" });
     const count = book.locator(".plate-number");
     assert.ok(await prev.isDisabled());
     assert.equal(await home.isVisible(), false);
     assert.equal(await count.textContent(), "1 / 4");
-    assert.ok(!requested.some((url) => /tide-bearer|moth-and-flame|star-orchard/.test(url)));
-    for (const [index, title] of ["The Tide Bearer", "The Moth & the Flame", "The Star Orchard"].entries()) {
+    assert.ok(!requested.some((url) => /tide-watch|tide-bearer|night-garden|moth-and-flame|golden-seed|star-orchard/.test(url)));
+    const pairs = [
+      ["The Tide Watch", "The Tide Bearer"],
+      ["The Night Garden", "The Moth & the Flame"],
+      ["The Golden Seed", "The Star Orchard"],
+    ];
+    for (const [index, [left, right]] of pairs.entries()) {
       await next.click();
-      await book.locator("figcaption", { hasText: title }).waitFor();
+      await book.locator(".atlas-plates figcaption", { hasText: right }).waitFor();
+      assert.equal(await book.locator(".atlas-facing figcaption").textContent(), left);
+      assert.equal(await book.locator(".intro-actions").isVisible(), false);
       assert.equal(await count.textContent(), `${index + 2} / 4`);
       assert.ok(await home.isVisible());
-      assert.ok(await book.locator(".frontispiece").evaluate((img) => img.complete && img.naturalWidth > 0));
+      assert.ok(await book.locator(".frontispiece").evaluateAll((images) => images.length === 2 && images.every((img) => img.complete && img.naturalWidth > 0)));
     }
     assert.ok(await next.isDisabled());
     await prev.click();
     await book.locator("figcaption", { hasText: "The Moth & the Flame" }).waitFor();
+    assert.equal(await book.locator(".atlas-facing figcaption").textContent(), "The Night Garden");
     await home.press("Space");
     await book.locator("figcaption", { hasText: "Sun & Moon" }).waitFor();
     assert.ok(await prev.isDisabled());
     assert.equal(await home.isVisible(), false);
     assert.ok(await next.evaluate((button) => button === document.activeElement));
+    assert.equal(await book.locator(".atlas-facing figure").count(), 0);
+    assert.ok(await book.getByRole("link", { name: "Browse ideas" }).isVisible());
     assert.equal(await book.locator(".turning-plate").count(), 0);
   });
 
-  await check("a failed hero plate keeps the current artwork and can be retried", async (page) => {
-    await page.route("**/tide-bearer*.webp", (route) => route.abort());
+  await check("a failed facing illustration keeps the current spread and can be retried", async (page) => {
+    await page.route("**/tide-watch*.webp", (route) => route.abort());
     await page.goto(origin);
-    await page.getByRole("button", { name: "Next artwork" }).click();
+    await page.getByRole("button", { name: "Next spread" }).click();
     const retry = page.locator("#site-banner-action");
     await retry.waitFor();
     assert.equal(await page.locator(".plate-number").textContent(), "1 / 4");
-    await page.unroute("**/tide-bearer*.webp");
+    assert.ok(await page.locator(".intro-actions").isVisible());
+    await page.unroute("**/tide-watch*.webp");
     await retry.click();
     await page.locator("figcaption", { hasText: "The Tide Bearer" }).waitFor();
   }, { viewport: { width: 390, height: 844 } });
+
+  await check("the back of the turning leaf meets the left page at the spine", async (page) => {
+    await page.goto(origin);
+    for (const direction of ["Next", "Previous"]) {
+      await page.getByRole("button", { name: direction + " spread" }).click();
+      const board = page.locator(".turning-plate");
+      const offset = await board.evaluate((node, forward) => {
+        const animation = node.getAnimations()[0];
+        animation.pause();
+        animation.currentTime = forward ? animation.effect.getTiming().duration - 0.1 : 0.1;
+        const back = node.querySelector(".plate-verso").getBoundingClientRect();
+        const facing = document.querySelector(".atlas-facing").getBoundingClientRect();
+        const delta = [back.left - facing.left, back.right - facing.right, back.top - facing.top, back.bottom - facing.bottom];
+        animation.finish();
+        return delta;
+      }, direction === "Next");
+      assert.ok(offset.every((px) => Math.abs(px) < 2), JSON.stringify(offset));
+      await board.waitFor({ state: "detached" });
+    }
+  }, { reducedMotion: "no-preference" });
 
   await check("the phone index, layout switch and article contents follow the reading path", async (page) => {
     await page.goto(origin);

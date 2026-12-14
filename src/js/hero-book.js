@@ -1,7 +1,9 @@
 export function mountHeroBook(book, notice) {
   const stage = book.querySelector(".atlas-plates");
-  const first = stage.querySelector("figure");
-  const pages = [first, ...stage.querySelectorAll("template")];
+  const facing = book.querySelector(".atlas-facing");
+  const opening = { left: facing.querySelector(".intro-copy"), right: stage.querySelector("figure") };
+  const templates = [...stage.querySelectorAll("template")];
+  const total = templates.length + 1;
   const controls = book.querySelector(".plate-controls");
   const previous = controls.querySelector(".plate-prev");
   const next = controls.querySelector(".plate-next");
@@ -9,7 +11,13 @@ export function mountHeroBook(book, notice) {
   const number = controls.querySelector(".plate-number");
   const announcement = controls.querySelector(".plate-announcement");
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-  let visible = first, page = 0, requested = 0, revision = 0, finishTurn;
+  let visible = opening, page = 0, requested = 0, revision = 0, finishTurn;
+
+  function placeLeft(leaf) {
+    facing.querySelector(".facing-plate")?.remove();
+    opening.left.inert = leaf !== opening.left;
+    if (leaf !== opening.left) facing.append(leaf);
+  }
 
   function show(incoming, index) {
     finishTurn?.();
@@ -17,62 +25,73 @@ export function mountHeroBook(book, notice) {
     const forward = index > page;
     visible = incoming;
     page = index;
-    stage.prepend(incoming);
-    outgoing.setAttribute("aria-hidden", "true");
-    incoming.removeAttribute("aria-hidden");
+    stage.prepend(incoming.right);
+    outgoing.right.setAttribute("aria-hidden", "true");
+    incoming.right.removeAttribute("aria-hidden");
     const focused = document.activeElement;
     previous.disabled = index === 0;
     home.hidden = index === 0;
-    next.disabled = index === pages.length - 1;
+    next.disabled = index === total - 1;
     if (focused === next && next.disabled) previous.focus({ preventScroll: true });
     if ((focused === previous || focused === home) && previous.disabled) next.focus({ preventScroll: true });
-    number.textContent = `${index + 1} / ${pages.length}`;
-    announcement.textContent = `Artwork ${index + 1} of ${pages.length}. ${incoming.querySelector("figcaption").textContent}.`;
+    number.textContent = `${index + 1} / ${total}`;
+    const titles = [incoming.left, incoming.right]
+      .map((leaf) => leaf.querySelector("figcaption")?.textContent).filter(Boolean);
+    announcement.textContent = `Spread ${index + 1} of ${total}. ${titles.join(". ")}.`;
 
-    if (reducedMotion.matches || !incoming.animate) {
-      outgoing.remove();
+    if (reducedMotion.matches || !incoming.right.animate) {
+      placeLeft(incoming.left);
+      outgoing.right.remove();
       return;
     }
-    const board = forward ? outgoing : incoming;
+    const board = forward ? outgoing.right : incoming.right;
     board.classList.add("turning-plate");
-    // The back of a rigid leaf lands on the facing title page in the two-page layout.
-    const spread = matchMedia("(min-width: 601px)").matches;
+    const sideBySide = matchMedia("(min-width: 601px)").matches;
+    if (!forward || !sideBySide) placeLeft(incoming.left);
     let verso;
-    if (spread) {
-      verso = book.querySelector(".intro-copy").cloneNode(true);
+    if (sideBySide) {
+      // The turning board carries the actual print to or from the facing page.
+      verso = forward ? incoming.left : outgoing.left;
       verso.classList.add("plate-verso");
       verso.inert = true;
-      verso.setAttribute("aria-hidden", "true");
-      for (const node of verso.querySelectorAll("[id]")) node.removeAttribute("id");
       board.append(verso);
     }
     const animation = board.animate([
       { transform: "rotateY(0deg)" },
-      { transform: `rotateY(${spread ? -180 : -90}deg)` },
+      { transform: `rotateY(${sideBySide ? -180 : -90}deg)` },
     ], {
-      duration: spread ? 720 : 470, easing: "cubic-bezier(.43,.04,.35,1)",
+      duration: sideBySide ? 720 : 470, easing: "cubic-bezier(.43,.04,.35,1)",
       direction: forward ? "normal" : "reverse", fill: "both",
     });
     finishTurn = () => {
       animation.onfinish = null;
       animation.cancel();
-      verso?.remove();
+      if (verso) {
+        verso.remove();
+        verso.inert = false;
+        verso.classList.remove("plate-verso");
+        if (forward) placeLeft(verso);
+      }
       board.classList.remove("turning-plate");
-      outgoing.remove();
+      outgoing.right.remove();
       finishTurn = undefined;
     };
     animation.onfinish = finishTurn;
   }
 
   async function turnTo(index) {
-    if (index < 0 || index >= pages.length || index === requested) return;
+    if (index < 0 || index >= total || index === requested) return;
     requested = index;
     const ticket = ++revision;
     stage.setAttribute("aria-busy", String(index !== page));
     if (index === page) return;
-    const incoming = index === 0 ? first : document.importNode(pages[index].content.firstElementChild, true);
+    let incoming = opening;
+    if (index > 0) {
+      const [left, right] = document.importNode(templates[index - 1].content, true).children;
+      incoming = { left, right };
+    }
     try {
-      await incoming.querySelector("img").decode();
+      await Promise.all([incoming.left, incoming.right].map((leaf) => leaf.querySelector("img")?.decode()));
       if (ticket === revision) show(incoming, index);
     } catch {
       if (ticket !== revision) return;
