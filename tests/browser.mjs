@@ -83,6 +83,28 @@ try {
     assert.equal(response.status(), 404);
   }, { javaScriptEnabled: false });
 
+  await check("the phone index, layout switch and article contents follow the reading path", async (page) => {
+    await page.goto(origin);
+    await page.locator("#index-toggle").click();
+    await page.locator("#filters a").filter({ hasText: "Physics" }).click();
+    await page.waitForURL("**/subjects/physics/");
+    await page.getByRole("button", { name: "List view" }).click();
+    await page.reload();
+    await page.locator('#ideas-grid[data-layout="list"]').waitFor();
+    assert.equal(await page.getByRole("button", { name: "List view" }).getAttribute("aria-pressed"), "true");
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.locator("#filters").waitFor();
+    assert.equal(await page.locator("#index-toggle").isVisible(), false);
+    await page.getByRole("button", { name: "Card view" }).click();
+    await page.goto(origin + path + "#text");
+    await page.locator(".article-contents summary").click();
+    const first = page.locator(".article-contents a").first();
+    const anchor = await first.getAttribute("href");
+    await first.click();
+    assert.equal(new URL(page.url()).hash, anchor);
+    assert.ok(await page.locator(anchor).isVisible());
+  }, { viewport: { width: 390, height: 844 } });
+
   await check("drawer keeps the page geometry and restores focus", async (page) => {
     await page.goto(origin);
     await page.waitForFunction(() => document.body.dataset.dailyDay);

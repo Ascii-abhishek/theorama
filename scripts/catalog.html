@@ -1,67 +1,79 @@
 <main id="main" tabindex="-1" class="site-main">
   %%INTRO%%
   <section class="collection" id="collection" aria-labelledby="collection-title">
-    <div class="collection-heading">
-      <div class="collection-name">
-        <%%TITLE_TAG%% id="collection-title" tabindex="-1">%%COLLECTION_TITLE%%</%%TITLE_TAG%%>
-        <p id="result-count" aria-live="polite">%%COUNT%%</p>
+    <aside class="subject-index" aria-label="Subjects">
+      <div class="index-heading">
+        <h2>Subject index</h2>
+        <button type="button" id="index-toggle" aria-expanded="true" aria-controls="filters" hidden>Subject index <span aria-hidden="true">⌄</span></button>
       </div>
-      <div class="collection-tools">
-        <div class="search-box" id="search-box" hidden>
-          <button
-            class="search-toggle"
-            id="search-toggle"
-            aria-label="Search ideas"
-            aria-expanded="false"
-            aria-controls="search"
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="10.7" cy="10.7" r="6.7" />
-              <path d="m16 16 4.5 4.5" />
-            </svg><span>Search</span>
-          </button>
-          <label class="sr-only" for="search"
-            >Search ideas, subjects, or authors</label
-          >
-          <input
-            id="search"
-            type="search"
-            placeholder="Search ideas…"
-            autocomplete="off"
-            hidden
-          />
+      <nav class="subject-filters" aria-label="Filter by subject" id="filters">%%FILTERS%%</nav>
+    </aside>
+    <div class="catalog-leaf">
+      <div class="collection-heading">
+        <div class="collection-name">
+          <%%TITLE_TAG%% id="collection-title" tabindex="-1">%%COLLECTION_TITLE%%</%%TITLE_TAG%%>
+          <p id="result-count" aria-live="polite">%%COUNT%%</p>
         </div>
-        <div class="toolbar-actions" hidden>
-          <button
-            class="hide-read-button"
-            id="hide-read"
-            aria-label="Hide read ideas"
-            aria-pressed="false"
-            title="Hide ideas you've already read"
-          >
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <circle cx="12" cy="12" r="8" />
-              <path d="m8.5 12 2.5 2.5 4.5-5" /></svg
-            ><span>Hide read</span>
-          </button>
-          <button class="surprise-button" id="surprise" title="Draw an idea at random" aria-label="Draw an idea at random">
-            <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 8 8-4 6 13-8 4ZM14 3l6 1-2 10M9 10l.2.2m2 3 .2.2"/></svg><span>Draw an idea</span>
-          </button>
+        <div class="collection-tools">
+          <div class="search-box" id="search-box" hidden>
+            <button
+              class="search-toggle"
+              id="search-toggle"
+              aria-label="Search ideas"
+              aria-expanded="false"
+              aria-controls="search"
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="10.7" cy="10.7" r="6.7" />
+                <path d="m16 16 4.5 4.5" />
+              </svg><span>Search</span>
+            </button>
+            <label class="sr-only" for="search"
+              >Search ideas, subjects, or authors</label
+            >
+            <input
+              id="search"
+              type="search"
+              placeholder="Search ideas…"
+              autocomplete="off"
+              hidden
+            />
+          </div>
+          <div class="layout-choice" id="layout-choice" role="group" aria-label="Collection layout" hidden>
+            <button type="button" data-layout="cards" aria-pressed="true" title="Card view" aria-label="Card view"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4h6v7H4zm10 0h6v7h-6zM4 14h6v6H4zm10 0h6v6h-6z"/></svg></button>
+            <button type="button" data-layout="list" aria-pressed="false" title="List view" aria-label="List view"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 6h1m4 0h11M4 12h1m4 0h11M4 18h1m4 0h11"/></svg></button>
+          </div>
+          <div class="toolbar-actions" hidden>
+            <button
+              class="hide-read-button"
+              id="hide-read"
+              aria-label="Hide read ideas"
+              aria-pressed="false"
+              title="Hide ideas you've already read"
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <path d="m8.5 12 2.5 2.5 4.5-5" /></svg
+              ><span>Hide read</span>
+            </button>
+            <button class="surprise-button" id="surprise" title="Draw an idea at random" aria-label="Draw an idea at random">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 8 8-4 6 13-8 4ZM14 3l6 1-2 10M9 10l.2.2m2 3 .2.2"/></svg><span>Draw an idea</span>
+            </button>
+          </div>
         </div>
       </div>
-    </div>
-    <nav class="subject-filters" aria-label="Filter by subject" id="filters">%%FILTERS%%</nav>
-    <div class="ideas-grid" id="ideas-grid" aria-label="Ideas">%%FEATURE%%%%CARDS%%</div>
-    <div class="loading-skeleton catalog-skeleton" id="catalog-loading" hidden aria-hidden="true"><span></span><span></span><span></span></div>
-    <p class="feature-status" id="catalog-status" role="status" hidden></p>
-    <nav class="catalog-pagination" id="catalog-pagination" aria-label="Catalog pages" %%PAGINATION_STATE%%>%%PAGINATION%%</nav>
-    <div class="empty-state" id="empty-state" hidden>
-      <span aria-hidden="true">✳</span>
-      <h3>No ideas in this corner. Yet.</h3>
-      <p>Try another thought, or start with a clean slate.</p>
-      <button class="primary-button" id="reset-search">
-        Clear filters
-      </button>
+      <div class="ideas-grid" id="ideas-grid" aria-label="Ideas">%%FEATURE%%%%CARDS%%</div>
+      <div class="loading-skeleton catalog-skeleton" id="catalog-loading" hidden aria-hidden="true"><span></span><span></span><span></span></div>
+      <p class="feature-status" id="catalog-status" role="status" hidden></p>
+      <nav class="catalog-pagination" id="catalog-pagination" aria-label="Catalog pages" %%PAGINATION_STATE%%>%%PAGINATION%%</nav>
+      <div class="empty-state" id="empty-state" hidden>
+        <span aria-hidden="true">✳</span>
+        <h3>No ideas in this corner. Yet.</h3>
+        <p>Try another thought, or start with a clean slate.</p>
+        <button class="primary-button" id="reset-search">
+          Clear filters
+        </button>
+      </div>
     </div>
   </section>
   <footer class="atlas-footer"><span>Theorama</span><a href="#main">Back to top ↑</a></footer>

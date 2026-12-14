@@ -24,6 +24,36 @@ export function mountCatalog({ base, assets, reading, notice }) {
   let daily, refreshingDay, dailyTimer;
   let page = 1, generation = 0, pendingCount = 0, timer, cached, loadingIndex, incomplete = false;
 
+  const indexToggle = $("index-toggle");
+  const compactIndex = window.matchMedia("(max-width: 900px)");
+  function showSubjects(open) {
+    $("filters").hidden = !open;
+    indexToggle.setAttribute("aria-expanded", String(open));
+  }
+  function fitIndex() {
+    indexToggle.hidden = !compactIndex.matches;
+    showSubjects(!compactIndex.matches);
+  }
+  fitIndex();
+  compactIndex.addEventListener("change", fitIndex);
+  indexToggle.addEventListener("click", () => showSubjects($("filters").hidden));
+
+  const layoutChoice = $("layout-choice");
+  function setLayout(layout) {
+    grid.dataset.layout = layout;
+    for (const button of layoutChoice.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.dataset.layout === layout));
+    }
+  }
+  setLayout(readPreference("collection-layout", "cards") === "list" ? "list" : "cards");
+  layoutChoice.hidden = false;
+  layoutChoice.addEventListener("click", (event) => {
+    const button = event.target.closest("button");
+    if (!button) return;
+    setLayout(button.dataset.layout);
+    writePreference("collection-layout", button.dataset.layout);
+  });
+
   function markButtons(id) {
     for (const button of document.querySelectorAll(id ? `[data-read-toggle="${id}"]` : "[data-read-toggle]")) {
       syncReadButton(button, reading.has(button.dataset.readToggle));

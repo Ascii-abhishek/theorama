@@ -32,7 +32,7 @@ async function publicFiles() {
     "src/vendor/page-flip/LICENSE",
   ]);
   for (const [directory, extension] of [
-    ["assets/atlas", /\.webp$/], ["src/js", /\.js$/], ["src/styles", /\.css$/], ["assets/fonts", /\.(woff2|txt)$/],
+    ["assets/atlas", /\.(svg|webp)$/], ["src/js", /\.js$/], ["src/styles", /\.css$/], ["assets/fonts", /\.(woff2|txt)$/],
   ]) {
     for (const entry of await readdir(resolve(root, directory), { withFileTypes: true })) {
       if (entry.isFile() && extension.test(entry.name)) files.add(`${directory}/${entry.name}`);
@@ -128,6 +128,8 @@ async function emit(stage, ideas, { site, base, indexable }, contentRoot) {
     await write(`${assetDirectory}daily/${start / PAGE_SIZE}.json`, JSON.stringify(rotation.slice(start, start + PAGE_SIZE)));
   }
 
+  const subjectCounts = Object.fromEntries([...subjects].map(([name, ideas]) => [name, ideas.length]));
+  subjectCounts["All ideas"] = summaries.length;
   for (const [slug, subject] of [["", ""], ...Object.entries(SUBJECTS)]) {
     const list = slug ? subjects.get(subject) : summaries;
     const path = slug ? `${base}subjects/${slug}/` : base;
@@ -138,7 +140,7 @@ async function emit(stage, ideas, { site, base, indexable }, contentRoot) {
         summary: subject ? `Explore ${subject.toLowerCase()} ideas and mental models in Theorama’s field guide.` : undefined,
         pageData: `data-catalog data-subject="${escape(subject)}" data-page="${number}"${!slug && number === 1 ? ` data-home-count="${list.length}"` : ""}`,
         noindex: !list.length,
-        main: renderCatalog(catalog, { base, assets: assetBase, list, page: number, slug, path }),
+        main: renderCatalog(catalog, { base, assets: assetBase, list, page: number, slug, path, subjectCounts }),
       });
     }
   }

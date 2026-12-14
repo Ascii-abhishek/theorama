@@ -32,14 +32,14 @@ export function renderPage(template, { title, summary = description, canonical, 
 
 const countLabel = (num) => `${num} ${num === 1 ? "idea" : "ideas"}`;
 
-export function renderCatalog(template, { base, assets, list, page, slug, path }) {
+export function renderCatalog(template, { base, assets, list, page, slug, path, subjectCounts }) {
   const home = !slug && page === 1;
   const featured = home ? list.find((idea) => idea.id === FEATURED_ID) : null;
   const grid = list.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).filter((idea) => idea !== featured);
   const title = slug ? SUBJECTS[slug] : "The collection";
   const links = paginationPaths(path, list.length, page);
   const filters = [["", "All ideas"], ...Object.entries(SUBJECTS)].map(([id, name]) =>
-    `<a class="filter-button"${id === slug ? ' aria-current="true"' : ""} href="${escape(id ? `${base}subjects/${id}/` : base)}">${escape(name)}</a>`,
+    `<a class="filter-button"${id === slug ? ' aria-current="true"' : ""} href="${escape(id ? `${base}subjects/${id}/` : base + "#collection")}"><span>${escape(name)}</span><span class="index-count" aria-label="${countLabel(subjectCounts[name])}">${subjectCounts[name]}</span></a>`,
   ).join("");
   const pagination = [
     links.previous ? `<a href="${escape(links.previous)}" rel="prev">Previous</a>` : "",
@@ -48,14 +48,17 @@ export function renderCatalog(template, { base, assets, list, page, slug, path }
   ].join("");
   return fill(template, {
     INTRO: home ? `<section class="atlas-intro" aria-labelledby="atlas-title">
-      <img class="frontispiece" src="${escape(assets)}assets/atlas/frontispiece.webp" srcset="${escape(assets)}assets/atlas/frontispiece-small.webp 720w, ${escape(assets)}assets/atlas/frontispiece.webp 1480w" sizes="(max-width: 580px) 100vw, (max-width: 1500px) 60vw, 884px" width="1480" height="987" alt="" fetchpriority="high" />
       <div class="intro-copy">
-        <p class="atlas-imprint"><span aria-hidden="true">✦</span> The illustrated atlas</p>
+        <p class="atlas-imprint">The illustrated atlas</p>
         <h1 id="atlas-title">A field guide to<br><em>big ideas.</em></h1>
         <p class="intro-description">Explore the theories, laws, and mental models that help us make sense of the world.</p>
         <div class="intro-actions"><a href="#collection">Browse ideas <span aria-hidden="true">↓</span></a>
           <button type="button" id="hero-draw" hidden><span aria-hidden="true">✧</span> Draw an idea</button></div>
-      </div></section>` : "",
+      </div>
+      <figure class="frontispiece-leaf">
+        <img class="frontispiece" src="${escape(assets)}assets/atlas/frontispiece.webp" srcset="${escape(assets)}assets/atlas/frontispiece-small.webp 720w, ${escape(assets)}assets/atlas/frontispiece.webp 1480w" sizes="(max-width: 600px) 92vw, (max-width: 1500px) 44vw, 660px" width="1480" height="987" alt="" fetchpriority="high" />
+        <figcaption>Sun &amp; Moon</figcaption>
+      </figure></section>` : "",
     TITLE_TAG: home ? "h2" : "h1",
     FILTERS: filters,
     FEATURE: featured ? cardHTML(featured, base, true, assets) : "",
@@ -91,6 +94,9 @@ export function renderArticle(idea, { base, assets, minutes, related }) {
     ).join("");
     return `<div class="article-${kind}">${group}</div>`;
   }).join("");
+  const contents = SECTION_KINDS.flatMap((kind) => idea.sections[kind].map((section) =>
+    `<li><a href="#${escape(sectionAnchor(section.id))}">${escape(section.title)}</a></li>`
+  )).join("");
   const sources = idea.sources.map((source) =>
     `<li><a href="${escape(sourceURL(source.url))}" rel="noopener noreferrer">${escape(source.label)}</a></li>`,
   ).join("");
@@ -113,6 +119,10 @@ export function renderArticle(idea, { base, assets, minutes, related }) {
         </div>
         <div class="article-art ${escape(idea.color)}">${atlasPlate(idea.illustration, assets)}</div>
       </header>
+      <details class="article-contents">
+        <summary>In this idea</summary>
+        <nav aria-label="Article contents"><ul>${contents}<li><a href="#sources">References</a></li></ul></nav>
+      </details>
       <div class="article-prose">
         <p class="article-takeaway">${escape(idea.takeaway)}</p>
         ${sections}

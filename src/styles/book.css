@@ -743,3 +743,11 @@
   border-radius: 2px;
 }
 .book-cover .book-artwork:has(.atlas-plate)::before { content: none; }
+.book-spread {
+  box-shadow: 0 2px var(--line), 0 4px var(--paper), 0 5px var(--line),
+    0 2px 0 5px var(--cloth), 0 2px 0 6px var(--seam), 0 18px 36px #12181066;
+}
+.book-page[data-page-kind="cover"] .book-page-inner::after {
+  content: ""; position: absolute; inset: 7px; pointer-events: none;
+  border: 12px solid transparent; border-image: var(--fillet); border-image-width: 17px;
+}
