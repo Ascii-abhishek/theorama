@@ -1,0 +1,4 @@
+interface:
+  display_name: "Illustrated Atlas"
+  short_description: "Design woodcut-inspired websites around custom UI flows"
+  default_prompt: "Use $illustrated-atlas to apply the engraved illustration and bookbinding style to my project while preserving its custom layout and interactions."
