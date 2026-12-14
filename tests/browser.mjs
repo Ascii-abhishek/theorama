@@ -621,6 +621,22 @@ try {
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   });
 
+  await check("the notebook scroll fits its writing tools on a narrow phone", async (page) => {
+    await page.goto(origin + "#notes");
+    const editor = page.locator(".notes-editor[contenteditable=true]");
+    await editor.waitFor();
+    const toolbar = page.locator(".notes-controls");
+    assert.ok(await toolbar.evaluate((node) => node.scrollWidth <= node.clientWidth + 1));
+    await toolbar.locator(".notes-color-select").selectOption("yellow");
+    await toolbar.locator(".notes-size").selectOption("20");
+    await editor.fill("A thought to return to.");
+    await page.locator("#close-drawer").click();
+    await page.locator("[data-pane=notes]").click();
+    assert.equal(await editor.innerText(), "A thought to return to.");
+    assert.equal(await toolbar.locator(".notes-size").inputValue(), "20");
+    assert.equal(await toolbar.locator(".notes-color-select").inputValue(), "yellow");
+  }, { viewport: { width: 320, height: 568 }, hasTouch: true });
+
   await check("notes follow the reader theme and preserve a custom color across reloads", async (page) => {
     await page.goto(origin + path);
     await page.locator(".book-overlay[data-layout-pending=false]").waitFor();

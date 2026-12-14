@@ -1,6 +1,6 @@
 import { loadStyles } from "./resources.js";
 
-const label = { appearance: "Appearance", about: "About Theorama", notes: "Notes" };
+const label = { appearance: "Appearance", about: "About Theorama", notes: "Notebook" };
 const themeTiles = [["paper", "Paper"], ["dusk", "After hours"], ["rose", "Rosewater"]];
 const fontChoices = [["sans", "Clean"], ["serif", "Bookish"], ["handwritten", "Cursive"]];
 
@@ -25,10 +25,8 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
     active = "";
     request++;
     backdrop.hidden = true;
-    drawer.classList.remove("is-notes");
-    drawer.classList.remove("is-appearance");
-    backdrop.classList.remove("is-notes");
-    backdrop.classList.remove("is-appearance");
+    drawer.classList.remove("is-notes", "is-appearance", "is-about");
+    backdrop.classList.remove("is-notes", "is-appearance", "is-about");
     overlays.hide(drawer);
     delete drawer.dataset.noteTheme;
     delete drawer.dataset.noteColor;
@@ -50,10 +48,8 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
     const token = ++request;
     document.getElementById("drawer-label").textContent = label[pane];
     const isNotes = pane === "notes";
-    drawer.classList.toggle("is-notes", isNotes);
-    drawer.classList.toggle("is-appearance", pane === "appearance");
-    backdrop.classList.toggle("is-notes", isNotes);
-    backdrop.classList.toggle("is-appearance", pane === "appearance");
+    drawer.classList.add(`is-${pane}`);
+    backdrop.classList.add(`is-${pane}`);
     if (isNotes) {
       drawer.dataset.noteTheme = theme ?? appearance.get().theme;
       drawer.dataset.noteColor = "theme";
@@ -62,7 +58,15 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
     } else if (pane === "appearance") {
       renderAppearance();
     } else {
-      content.innerHTML = '<div class="utility-content"><h2>Behind the pages</h2><div class="developer-art" aria-hidden="true"><span>{</span><span class="dev-star">✳</span><span>}</span></div><h3 class="developer-name">I’m Abhishek.</h3><div class="about-copy"><p>Theorama is a field guide to the ideas that help us understand the world. Each entry shares an explanation, a mental model, and sources for further reading.</p></div></div>';
+      content.innerHTML = `<article class="author-sheet">
+        <div class="author-engraving" aria-hidden="true"></div>
+        <div class="author-letter">
+          <h2>Behind the pages</h2>
+          <p>I made Theorama as a field guide to the ideas that help us understand the world.</p>
+          <p>Each entry shares an explanation, a mental model, and sources for further reading.</p>
+          <footer><span class="author-signature">Abhishek</span><span class="author-credit">Author of Theorama</span></footer>
+        </div>
+      </article>`;
     }
     backdrop.hidden = false;
     overlays.show(drawer, { close, initialFocus: closeButton });
@@ -101,7 +105,7 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
       <h2>Set the scene</h2>
       <section class="setting-group" aria-labelledby="mood-title">
         <div class="setting-heading"><h3 id="mood-title">The mood</h3></div>
-        <div class="theme-options">${themeTiles.map(([id, name]) => `<button type="button" class="theme-option" data-theme-option="${id}" aria-pressed="${theme === id}"><div class="theme-swatch swatch-${id}" aria-hidden="true"><span></span><span></span><span></span></div><span class="theme-name">${name}</span></button>`).join("")}</div>
+        <div class="theme-options">${themeTiles.map(([id, name]) => `<button type="button" class="theme-option" data-theme-option="${id}" aria-pressed="${theme === id}"><span class="theme-swatch swatch-${id}" aria-hidden="true"></span><span class="theme-name">${name}</span></button>`).join("")}</div>
       </section>
       <section class="setting-group" aria-labelledby="font-title">
         <div class="setting-heading"><h3 id="font-title">The lettering</h3></div>

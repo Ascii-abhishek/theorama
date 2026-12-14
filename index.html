@@ -11,6 +11,7 @@
     <link rel="icon" href="%%ASSETS%%assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="%%ASSETS%%src/styles/styles.css" />
     <link rel="stylesheet" href="%%ASSETS%%src/styles/atlas.css" />
+    <link rel="stylesheet" href="%%ASSETS%%src/styles/panels.css" />
     <script type="module" src="%%ASSETS%%src/js/app.js"></script>
   </head>
   <body data-base="%%BASE%%" data-assets="%%ASSETS%%" %%PAGE_DATA%%>
@@ -47,6 +48,7 @@
       aria-labelledby="drawer-label"
       hidden
     >
+      <span class="scroll-roll scroll-roll-top" aria-hidden="true"></span>
       <header class="drawer-topbar">
         <span id="drawer-label">Appearance</span>
         <button
@@ -60,6 +62,7 @@
         </button>
       </header>
       <div class="drawer-scroll" id="drawer-content"></div>
+      <span class="scroll-roll scroll-roll-bottom" aria-hidden="true"></span>
     </aside>
     <div id="book-root"></div>
     <div class="site-banner" id="site-banner" hidden>

@@ -1,0 +1,154 @@
+/* The notebook is a continuous sheet held between two rolled ends. */
+.scroll-roll { display: none; }
+.drawer-backdrop:is(.is-notes, .is-about) {
+  background: #10221ed1;
+  backdrop-filter: blur(3px);
+}
+.drawer.is-notes {
+  --writing-margin: clamp(23px, 4.5vw, 57px);
+  --roll-height: 31px;
+  --viewport-height: var(--notes-viewport-height, 100dvh);
+  --scroll-height: min(760px, calc(var(--viewport-height) - 84px));
+  inset: calc(var(--notes-viewport-top, 0px) + (var(--viewport-height) - var(--scroll-height)) / 2) 0 auto;
+  height: var(--scroll-height);
+  width: min(695px, calc(100% - 92px));
+  min-width: 0; max-width: none;
+  margin-inline: auto;
+  padding-block: calc(var(--roll-height) * .55);
+  border: 1px solid color-mix(in srgb, var(--ink) 28%, var(--paper));
+  border-block: 0;
+  color: var(--ink);
+  background-color: var(--paper);
+  background-image: var(--fibres),
+    linear-gradient(90deg, #70472c29, transparent 4% 96%, #70472c30),
+    linear-gradient(#5e422c25, transparent 12% 86%, #5e422c25);
+  box-shadow: 0 12px 45px #09161180, inset 0 0 30px #89653212;
+  animation: fade-in .16s ease-out;
+}
+.drawer.is-notes .scroll-roll {
+  display: block; position: absolute; z-index: 2; pointer-events: none;
+  inset-inline: -7px; height: var(--roll-height);
+  border: 1px solid color-mix(in srgb, #644728 65%, var(--paper));
+  border-radius: 4px 5px 4px 5px / 45%;
+  background-color: var(--paper);
+  background-image: var(--fibres), linear-gradient(90deg, #6a482c55 0 1px, transparent 1px 3px, #78562b33 3px 4px, transparent 4px calc(100% - 4px), #78562b40 calc(100% - 4px) calc(100% - 3px), transparent calc(100% - 3px)),
+    linear-gradient(to bottom, #75522d88, #d2ab7445 13%, #fff7d985 32%, #fff9e633 43%, transparent 54%, #8a673d36 75%, #553a21a8);
+  box-shadow: 0 3px 4px #3f291e47;
+}
+.scroll-roll-top { top: calc(var(--roll-height) / -2); }
+.scroll-roll-bottom { bottom: calc(var(--roll-height) / -2); }
+.scroll-roll::before, .scroll-roll::after {
+  content: ""; position: absolute; top: -1px; bottom: -1px; width: 28px;
+  background: url("../../assets/atlas/scroll-finial.svg") right center / 100% 100% no-repeat;
+}
+.scroll-roll::before { right: 100%; }
+.scroll-roll::after { left: 100%; transform: scaleX(-1); }
+.is-notes .drawer-topbar {
+  position: relative; justify-content: center;
+  margin-inline: var(--writing-margin); padding: 0; height: 73px;
+  border: 0; color: var(--ink); background: transparent;
+}
+.is-notes #drawer-label { display: flex; align-items: center; gap: 11px; color: inherit; font: 42px/1 var(--serif); }
+.is-notes #drawer-label::before, .is-notes #drawer-label::after {
+  content: "✧"; color: color-mix(in srgb, var(--ink) 58%, var(--paper)); font: 19px/1 Georgia, serif;
+}
+.is-notes .close-button { position: absolute; right: -8px; min-width: 40px; min-height: 40px; color: var(--ink); border-color: var(--line); }
+.is-notes .close-button:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); }
+.is-notes .close-button:focus-visible { outline-color: var(--ink); }
+
+/* Author's bookplate, with the atlas's compass engraving on the facing leaf. */
+.drawer.is-about {
+  inset: 0; margin: auto;
+  width: min(850px, calc(100% - 48px)); min-width: 0; max-width: none;
+  height: fit-content; max-height: calc(100dvh - 40px);
+  padding: 0 5px 6px; border: 1px solid #ab8c5e;
+  background: var(--weave), var(--cloth);
+  box-shadow: 0 12px 40px #10171380;
+  animation: fade-in .16s ease-out;
+}
+.is-about .drawer-topbar { height: 52px; padding: 0 13px; border-bottom: 0; background: transparent; }
+.is-about #drawer-label { font: 18px var(--serif); }
+.author-sheet { display: grid; grid-template-columns: .8fr 1fr; background: var(--paper); }
+.author-engraving {
+  position: relative; min-height: 335px;
+  background: #705939 url("../../assets/atlas/pythagorean-theorem.webp") 48% center / cover no-repeat;
+}
+.author-engraving::after, .author-letter::before {
+  content: ""; position: absolute; inset: 8px; pointer-events: none;
+  border: 14px solid transparent; border-image: var(--fillet); border-image-width: 20px;
+}
+.author-engraving::after { border: 3px double #f9e4afae; border-image: none; }
+.author-letter {
+  position: relative; padding: clamp(29px, 4vw, 54px);
+  align-content: center; color: var(--ink);
+  background: var(--fibres), linear-gradient(90deg,#765e4426, transparent 5% 96%, #765e4410), var(--paper);
+}
+.author-letter h2 { font: 400 clamp(38px, 4.3vw, 59px)/.97 var(--serif); letter-spacing: -.025em; margin: 0 0 21px; }
+.author-letter p { font: 16px/1.65 Georgia, serif; margin: 0 0 12px; }
+.author-letter footer { display: grid; justify-items: start; gap: 3px; margin-top: 21px; }
+.author-signature { font: 38px/1 var(--handwriting); color: var(--accent); }
+.author-credit { padding-top: 5px; border-top: 1px solid var(--line); font: 12px/1.4 var(--sans); color: var(--muted); }
+
+/* Cloth-backed samples and raised brass settings on a printed sheet. */
+.is-appearance .drawer-scroll { background: var(--fibres), var(--paper); }
+.appearance-settings { position: relative; margin: 13px; padding: clamp(20px, 3.2vw, 39px); }
+.appearance-settings::before {
+  content: ""; position: absolute; inset: 0; pointer-events: none;
+  border: 14px solid transparent; border-image: var(--fillet); border-image-width: 19px;
+}
+.drawer.is-appearance .setting-group { margin: 22px 0 0; padding-top: 15px; border-top: 3px double var(--line); }
+.drawer.is-appearance .theme-option, .drawer.is-appearance .reading-style-option {
+  border: 1px solid var(--line); border-radius: 2px;
+  background: var(--white); box-shadow: 1px 2px 0 var(--line);
+}
+.theme-option[aria-pressed="true"], .reading-style-option[aria-pressed="true"] { outline: 1px solid var(--brass); outline-offset: 2px; }
+.theme-swatch {
+  display: block; position: relative; height: 80px; margin: 5px 5px 0;
+  color: var(--cover-ink); border-left: 4px double var(--cover-ink);
+  background: var(--weave), linear-gradient(90deg,#33201038,transparent 9%), var(--cover-stock);
+}
+.swatch-paper { --cover-stock: #e6d4af; --cover-ink: #75562b; }
+.swatch-dusk { --cover-stock: #2a4139; --cover-ink: #ddc58e; }
+.swatch-rose { --cover-stock: #e5c7c1; --cover-ink: #79444b; }
+.theme-swatch::before { content: ""; position: absolute; inset: 6px; border: 3px double currentColor; opacity: .75; }
+.theme-swatch::after {
+  content: ""; position: absolute; inset: 0; margin: auto; width: 36px; height: 36px;
+  background: currentColor; mask: url("../../assets/favicon.svg") center / contain no-repeat;
+}
+.theme-name { padding: 9px 8px; }
+.segmented-control { border: 3px double var(--line); border-radius: 2px; padding: 3px; }
+.segmented-control button { border-radius: 1px; }
+.segmented-control button[aria-pressed="true"] { color: var(--pale); background: var(--weave), var(--cloth); border-color: var(--seam); }
+.reading-style-art {
+  margin: 5px 5px 10px; border-radius: 1px; height: 105px;
+  background: var(--weave), #263d37;
+  outline: 1px solid #baa47b; outline-offset: -3px;
+}
+.reading-size-control output { padding: 4px 2px; border-bottom: 3px double var(--line); color: var(--ink); }
+.reading-size-slider { accent-color: var(--brass); }
+.drawer.is-appearance button:focus-visible, .drawer.is-appearance input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+@media (max-width: 620px) {
+  .drawer.is-notes {
+    --writing-margin: clamp(13px, 4.5vw, 27px);
+    --roll-height: clamp(13px, calc(var(--viewport-height) * .045), 24px);
+    --scroll-height: calc(var(--viewport-height) - clamp(26px, calc(var(--viewport-height) * .06), 50px) - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    width: calc(100% - 38px);
+  }
+  .drawer.is-notes .scroll-roll { inset-inline: -3px; }
+  .scroll-roll::before, .scroll-roll::after { width: 15px; }
+  .is-notes .drawer-topbar { height: clamp(41px, calc(var(--viewport-height) * .1), 57px); }
+  .is-notes #drawer-label { font-size: 34px; }
+  .is-notes .close-button { right: -2px; }
+  .drawer.is-about { width: calc(100% - 22px); max-height: calc(100dvh - 24px); }
+  .author-sheet { grid-template-columns: 1fr; }
+  .author-engraving { min-height: 0; height: clamp(110px, 35vw, 175px); background-position: center 53%; }
+  .author-letter { padding: 27px; }
+  .author-letter h2 { font-size: 39px; margin-bottom: 12px; }
+  .author-letter footer { margin-top: 12px; }
+  .appearance-settings { margin: 7px; padding: 18px; }
+}
+@media (max-height: 480px) {
+  .drawer.is-notes { --roll-height: 16px; --scroll-height: calc(var(--viewport-height) - 32px); }
+  .is-notes .drawer-topbar { height: 43px; }
+  .is-notes #drawer-label { font-size: 29px; }
+}

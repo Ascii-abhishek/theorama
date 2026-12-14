@@ -20,7 +20,7 @@ export function createNotes({ onNotice = () => {} } = {}) {
     <div class="notes-colors" role="group" aria-label="Note color">${NOTE_COLORS.map((color) => `<button type="button" class="notes-swatch" data-note-color="${color}" aria-label="${color === "theme" ? colorNames[color] : colorNames[color] + " paper"}" aria-pressed="false"><span aria-hidden="true">✓</span></button>`).join("")}</div>
     <select class="notes-color-select" aria-label="Note color">${NOTE_COLORS.map((color) => `<option value="${color}">${colorNames[color]}</option>`).join("")}<option value="custom" disabled>Custom</option></select>
     <input type="color" class="notes-custom-color" value="#d8c693" aria-label="Choose a custom note color" title="Custom note color" />
-    <div class="notes-type"><button class="notes-font" type="button" aria-label="Cycle note font">Sans</button><select class="notes-size" aria-label="Note text size">${[15,17,20,24].map((size) => `<option value="${size}">${size}</option>`).join("")}</select></div>
+    <div class="notes-type"><button class="notes-font" type="button" aria-label="Cycle note font">Sans</button><select class="notes-size" aria-label="Note text size">${[15,17,20,24].map((size) => `<option value="${size}">${size} px</option>`).join("")}</select></div>
     </div>
     <div class="notes-paper"><div class="notes-editor" role="textbox" aria-label="Your personal note" aria-multiline="true" contenteditable="false" spellcheck="true" data-placeholder="Leave a little thought here…"></div></div>
     <footer class="notes-footer"><span class="notes-count" aria-label="Note character count"></span>

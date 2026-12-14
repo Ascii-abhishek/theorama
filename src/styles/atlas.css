@@ -358,7 +358,6 @@ body[data-home-count] #surprise { display: none; }
 .drawer-topbar .close-button:hover { background: #f4dfa82e; }
 .drawer-topbar :focus-visible { outline-color: var(--gold); }
 .drawer .setting-group { padding-top: 10px; border-top: 1px solid var(--line); }
-.drawer.is-notes .notes-paper { background-image: linear-gradient(to right, transparent 15px, color-mix(in srgb, var(--accent) 24%, transparent) 15px 16px, transparent 16px), var(--fibres); }
 body:not([data-catalog]):not([data-article]) .missing-page { color: var(--pale); }
 @media (min-width: 1640px) { .ideas-grid { grid-template-columns: repeat(4, minmax(0,1fr)); } }
 @media (max-width: 1180px) {

@@ -394,28 +394,6 @@ button svg {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
-.theme-swatch {
-  height: 82px;
-  padding: 14px;
-  display: flex;
-  gap: 5px;
-  align-items: flex-end;
-  position: relative;
-}
-.theme-swatch:before {
-  content: "Aa";
-  position: absolute;
-  top: 9px;
-  left: 12px;
-  font: 27px var(--serif);
-}
-.theme-swatch span {
-  display: block;
-  width: 32px;
-  height: 18px;
-  border: 1px solid currentColor;
-  border-radius: 3px;
-}
 .theme-name {
   display: flex;
   padding: 10px 10px;
@@ -425,27 +403,6 @@ button svg {
 .theme-option[aria-pressed="true"] .theme-name::after {
   content: "✓";
   color: var(--accent);
-}
-.swatch-paper {
-  background: #f7f5ed;
-  color: #292c26;
-}
-.swatch-paper span {
-  background: #dce3cb;
-}
-.swatch-dusk {
-  background: #272d28;
-  color: #f1eadb;
-}
-.swatch-dusk span {
-  background: #53604e;
-}
-.swatch-rose {
-  background: #f8eeec;
-  color: #4b3033;
-}
-.swatch-rose span {
-  background: #eac9c6;
 }
 .segmented-control {
   display: flex;
@@ -469,33 +426,6 @@ button svg {
   font: 11px/1.8 var(--mono);
   color: var(--muted);
   margin-top: 20px;
-}
-.developer-art {
-  height: 150px;
-  background: var(--sage);
-  border: 1px solid var(--ink);
-  border-radius: 8px;
-  margin: 26px 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font: 60px var(--serif);
-  gap: 25px;
-  color: var(--ink);
-}
-.developer-art .dev-star {
-  font-size: 72px;
-}
-.developer-name {
-  font: 32px var(--serif);
-  margin: 25px 0 10px;
-}
-.about-copy {
-  font-size: 15px;
-  line-height: 1.8;
-}
-.about-copy p {
-  margin: 0 0 17px;
 }
 html[data-theme="dusk"], [data-reader-theme="dusk"], .drawer[data-note-theme="dusk"] {
   --paper: #252b26;
@@ -607,7 +537,6 @@ html[data-theme="rose"], [data-reader-theme="rose"], .drawer[data-note-theme="ro
 .utility-content.appearance-content { width: 100%; padding: 0; }
 .appearance-settings { padding: 24px 32px 12px; }
 .appearance-content .setting-group { margin: 26px 0; }
-.drawer.is-appearance .theme-swatch::before { font-family: var(--sans); }
 .reading-style-options { --sans: "DM Sans", Arial, sans-serif; --serif: "Instrument Serif", Georgia, serif; display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .reading-style-name, .reading-style-detail { font-family: system-ui, sans-serif; }
 .segmented-control [data-font-option="sans"] { font-family: "DM Sans", Arial, sans-serif; font-size: 17px; }
