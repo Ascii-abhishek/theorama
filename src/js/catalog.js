@@ -3,12 +3,15 @@ import { cardHTML, syncReadButton } from "./catalog-view.js";
 import { colorForDay, dailyCards, dailySlots, localDay } from "./daily-catalog.js";
 import { requestJSON } from "./resources.js";
 import { readPreference, writePreference } from "./preferences.js";
+import { mountHeroBook } from "./hero-book.js";
 
 export function mountCatalog({ base, assets, reading, notice }) {
   const $ = (id) => document.getElementById(id);
   const search = $("search");
   const grid = $("ideas-grid");
   const heroDraw = $("hero-draw");
+  const hero = document.querySelector(".atlas-intro");
+  if (hero) mountHeroBook(hero, notice);
   const pagination = $("catalog-pagination");
   const loading = $("catalog-loading");
   const status = $("catalog-status");

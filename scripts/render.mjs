@@ -32,6 +32,32 @@ export function renderPage(template, { title, summary = description, canonical, 
 
 const countLabel = (num) => `${num} ${num === 1 ? "idea" : "ideas"}`;
 
+const heroPlates = [
+  ["frontispiece", "Sun & Moon", "A golden sun and crescent moon watch over mountains and a winding river."],
+  ["tide-bearer", "The Tide Bearer", "A great whale carries a sailing ship beneath a sky full of stars."],
+  ["moth-and-flame", "The Moth & the Flame", "A patterned moth spreads its wings over a glowing lamp in the forest."],
+  ["star-orchard", "The Star Orchard", "A fox looks up at a spreading tree hung with golden stars."],
+];
+
+function renderHeroArt(assets) {
+  const plates = heroPlates.map(([file, title, alt], index) => {
+    const url = escape(assets) + "assets/atlas/" + file;
+    const leaf = `<figure class="frontispiece-leaf">
+      <img class="frontispiece" src="${url}.webp" srcset="${url}-small.webp 720w, ${url}.webp 1480w" sizes="(max-width: 600px) 92vw, (max-width: 1500px) 44vw, 700px" width="1480" height="987" alt="${escape(alt)}"${index === 0 ? ' fetchpriority="high"' : ""} />
+      <figcaption>${escape(title)}</figcaption>
+    </figure>`;
+    return index === 0 ? leaf : `<template>${leaf}</template>`;
+  });
+  return `<div class="atlas-plates" id="hero-art">${plates.join("")}</div>
+    <div class="plate-controls" role="group" aria-label="Artwork navigation" hidden>
+      <button type="button" class="plate-home" aria-label="Return to the first artwork" title="Return to the first artwork" aria-controls="hero-art" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9m-8 11v-6h4v6"/></svg></button>
+      <span class="plate-number" aria-hidden="true">1 / ${plates.length}</span>
+      <button type="button" class="plate-prev" aria-label="Previous artwork" title="Previous artwork" aria-controls="hero-art" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
+      <button type="button" class="plate-next" aria-label="Next artwork" title="Next artwork" aria-controls="hero-art"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <span class="sr-only plate-announcement" role="status">Artwork 1 of ${plates.length}. Sun &amp; Moon.</span>
+    </div>`;
+}
+
 export function renderCatalog(template, { base, assets, list, page, slug, path, subjectCounts }) {
   const home = !slug && page === 1;
   const featured = home ? list.find((idea) => idea.id === FEATURED_ID) : null;
@@ -55,10 +81,7 @@ export function renderCatalog(template, { base, assets, list, page, slug, path, 
         <div class="intro-actions"><a href="#collection">Browse ideas <span aria-hidden="true">↓</span></a>
           <button type="button" id="hero-draw" hidden><span aria-hidden="true">✧</span> Draw an idea</button></div>
       </div>
-      <figure class="frontispiece-leaf">
-        <img class="frontispiece" src="${escape(assets)}assets/atlas/frontispiece.webp" srcset="${escape(assets)}assets/atlas/frontispiece-small.webp 720w, ${escape(assets)}assets/atlas/frontispiece.webp 1480w" sizes="(max-width: 600px) 92vw, (max-width: 1500px) 44vw, 660px" width="1480" height="987" alt="" fetchpriority="high" />
-        <figcaption>Sun &amp; Moon</figcaption>
-      </figure></section>` : "",
+      ${renderHeroArt(assets)}</section>` : "",
     TITLE_TAG: home ? "h2" : "h1",
     FILTERS: filters,
     FEATURE: featured ? cardHTML(featured, base, true, assets) : "",
