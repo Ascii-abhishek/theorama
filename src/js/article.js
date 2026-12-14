@@ -3,7 +3,7 @@ import { loadStyles, requestJSON } from "./resources.js";
 import { savedPassage, savePassage } from "./reading-state.js";
 import { createReadingTools, styleReadingView } from "./reading-tools.js";
 import { mountSelectionNote } from "./selection-note.js";
-import { BOOK_STARTUP_MS, wantsBook } from "./reader-route.js";
+import { BOOK_STARTUP_MS, BOOK_STYLES, wantsBook } from "./reader-route.js";
 import { createReadAloud } from "./read-aloud.js";
 import { activateAnimations, stopAnimations } from "./idea-media.js";
 
@@ -11,6 +11,8 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
   const id = document.body.dataset.article;
   if (!isSlug(id)) return;
   const root = document.documentElement;
+  let coverEntry = root.hasAttribute("data-book-startup") ? JSON.parse(root.dataset.bookEntry ?? "null") : null;
+  delete root.dataset.bookEntry;
   const main = document.getElementById("main");
   const article = document.getElementById("text");
   const status = document.getElementById("book-status");
@@ -30,7 +32,14 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
     mode: "text", onChange: updateSettings, onAppearance: () => drawer.open("appearance"), onClose: leaveBook,
     onNotes: () => openNotes(), onRead: toggleRead, speech,
   });
-  main.insertBefore(textTools.element, article);
+  const bar = document.createElement("header");
+  bar.className = "reader-bar";
+  const title = document.createElement("p");
+  title.className = "reader-bar-title";
+  title.setAttribute("aria-hidden", "true");
+  title.textContent = article.querySelector("h1").textContent;
+  bar.append(title, textTools.element);
+  article.before(bar);
   const selection = mountSelectionNote({
     scope: article, mount: main,
     isActive: () => !reader?.isOpen() && !drawer.isOpen() && !root.hasAttribute("data-book-startup"),
@@ -43,7 +52,7 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
 
   function openNotes(excerpt) {
     selection.clear();
-    drawer.open("notes", excerpt, { theme: settings.theme });
+    drawer.open("notes", excerpt, { theme: settings.theme, defaultNote: reader?.isOpen() });
   }
   function updateSettings(changes) {
     settings = { ...settings, ...changes };
@@ -134,14 +143,12 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
     location.assign(fallback);
   }
 
-  function unavailable({ delayed = false } = {}) {
+  function unavailable() {
     const focus = document.activeElement === skipBook;
     showText({ focus });
-    const text = delayed
-      ? "The book is taking a little longer. You can read the same article here."
-      : "The animated book couldn’t open. You can keep reading here.";
+    const text = "The animated book couldn’t open. You can keep reading here.";
     bookStatus(text);
-    if (!delayed) notice(text, {
+    notice(text, {
       type: "error",
       label: moduleUnavailable ? "Reload to retry" : "Retry",
       run: moduleUnavailable ? reloadReader : openBook,
@@ -161,29 +168,35 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
 
   async function openBook() {
     if (controller || reader?.isOpen()) return;
+    const entrance = coverEntry;
+    coverEntry = null;
     selection.clear();
     const load = new AbortController();
     controller = load;
     moduleUnavailable = false;
-    if (!wantsBook(location.hash)) textAnchor = location.hash;
-    const deadline = Number(root.dataset.bookStartup) || Date.now() + BOOK_STARTUP_MS;
-    root.dataset.bookStartup = deadline;
+    if (!wantsBook(location.hash)) {
+      textAnchor = location.hash;
+      history.replaceState(history.state, "", "#book");
+    }
+    root.dataset.bookStartup = "loading";
     bookStatus("");
-    const timeout = setTimeout(() => unavailable({ delayed: true }), Math.max(0, deadline - Date.now()));
+    let waitingForModule = true;
+    const timeout = setTimeout(() => {
+      if (load.signal.aborted) return;
+      moduleUnavailable = waitingForModule;
+      unavailable();
+    }, BOOK_STARTUP_MS);
+    load.signal.addEventListener("abort", () => clearTimeout(timeout), { once: true });
     try {
       const content = idea ?? requestJSON(`${assets}ideas/${id}/idea.json`, { signal: load.signal });
       const moduleLoad = import("./book.js").catch((error) => {
         if (!load.signal.aborted) moduleUnavailable = true;
         throw error;
-      });
+      }).finally(() => { waitingForModule = false; });
       const [loadedIdea, module] = await Promise.all([
-        content, moduleLoad, loadStyles(assets + "src/styles/page-flip.css"), loadStyles(assets + "src/styles/book.css"),
+        content, moduleLoad, ...BOOK_STYLES.map((path) => loadStyles(assets + path)),
       ]);
       if (load.signal.aborted) return;
-      if (Date.now() >= deadline) {
-        unavailable({ delayed: true });
-        return;
-      }
       if (loadedIdea?.id !== id || validateIdea(loadedIdea).length) throw new Error("Invalid idea payload.");
       idea = loadedIdea;
       reader ??= module.createBookReader({
@@ -204,7 +217,7 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
       const section = textAnchor.slice(1);
       const isSection = SECTION_KINDS.some((kind) => idea.sections[kind].some((item) => sectionAnchor(item.id) === section));
       if (drawer.isOpen()) {
-        showText();
+        showText({ preserveHash: drawer.isWorkspace() });
         return;
       }
       root.classList.add("book-present");
@@ -212,9 +225,9 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
         assetBase: `${assets}ideas/${id}/`,
         anchor: isSection ? { id: `${section}-title`, offset: 0 } : savedPassage(id),
         returnFocus: textTools.appearanceKey,
+        entrance,
       });
       stopAnimations(article);
-      if (textAnchor) history.replaceState(history.state, "", "#book");
     } catch {
       if (!load.signal.aborted) unavailable();
     } finally {
@@ -240,5 +253,8 @@ export function mountArticle({ base, assets, appearance, reading, drawer, overla
   window.addEventListener("pageshow", (event) => {
     if (event.persisted && wantsBook(location.hash, appearance.get().view)) void openBook();
   });
-  if (root.hasAttribute("data-book-startup") && wantsBook(location.hash, appearance.get().view)) void openBook();
+  if (root.hasAttribute("data-book-startup")) {
+    if (wantsBook(location.hash, appearance.get().view)) void openBook();
+    else finishLoading();
+  }
 }

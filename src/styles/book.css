@@ -18,6 +18,43 @@
   z-index: 1;
   animation: book-open 180ms cubic-bezier(0.2, 0.7, 0.3, 1);
 }
+.book-entry {
+  position: absolute;
+  z-index: 2;
+  width: min(290px, 58vw, 50dvh);
+  aspect-ratio: 3 / 4;
+  pointer-events: none;
+  perspective: 1350px;
+  perspective-origin: left center;
+  transform-origin: left center;
+}
+.book-entry-pages, .book-entry-hinge, .book-entry-front, .book-entry-endpaper {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px 6px 6px 3px;
+}
+.book-entry-pages {
+  inset: 3px 1px 2px 0;
+  background: var(--fibres), linear-gradient(90deg, #59462b33, transparent 11%), var(--paper);
+  box-shadow: 2px 2px var(--line), 4px 4px var(--cloth), 4px 6px 18px #15140f60;
+  outline: 3px double var(--line);
+  outline-offset: -8px;
+}
+.book-entry-hinge {
+  transform-origin: left center;
+  transform-style: preserve-3d;
+}
+.book-entry-front, .book-entry-endpaper { backface-visibility: hidden; }
+.book-entry-front.ideas-grid { display: block; }
+.book-entry-front :is(.idea-card, .featured-card) { height: 100%; overflow: hidden; }
+.book-entry-front :is(.idea-card-open, .feature-open) { justify-content: center; padding: 20px 14px 20px 24px; }
+.book-entry-front .card-heading h3 { min-height: 0; font-size: clamp(20px, 4vw, 32px); }
+.book-entry-front :is(.card-description, .card-foot) { display: none; }
+.book-entry-endpaper {
+  transform: rotateY(180deg);
+  background: var(--fibres), linear-gradient(270deg, #59462b48, transparent 15%), var(--paper);
+  border: 3px solid var(--cloth);
+}
 .book-spread {
   position: relative;
   width: 100%;
@@ -29,7 +66,7 @@
     0 7px 0 -1px var(--line),
     0 10px 0 -2px var(--paper),
     0 12px 0 -3px var(--line);
-  touch-action: pan-y;
+  touch-action: pan-y pinch-zoom;
 }
 .book-leaves {
   position: absolute;
@@ -63,6 +100,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  touch-action: pan-y pinch-zoom;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
@@ -678,33 +716,49 @@
 .book-fold-back .book-page-footer { visibility: hidden; }
 
 .book-media-frame .idea-visual { block-size: 100%; min-block-size: 0; }
-@media (max-width: 760px), (max-width: 899px) and (pointer: coarse) {
-  .book-overlay {
-    padding: max(124px, calc(env(safe-area-inset-top) + 116px)) max(12px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  }
-  .book-stage {
-    width: min(520px, 100%);
-    height: min(100%, 760px);
-    aspect-ratio: auto;
-  }
-  .book-page-scroll { padding: 30px 24px 12px; }
-  .book-dialog-title {
-    clip: auto;
-    inset: 0 0 auto;
-    width: auto;
-    height: max(64px, calc(env(safe-area-inset-top) + 46px));
-    margin: 0;
-    padding: max(18px, env(safe-area-inset-top)) 20px 12px;
-    font: 500 17px/1.5 system-ui, sans-serif;
-    color: var(--ink);
-    background: var(--paper);
-    border-bottom: 1px solid var(--line);
-    text-overflow: ellipsis;
-    z-index: 1;
-  }
-}
 @media (max-height: 400px) and (max-width: 899px) {
   .book-overlay { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+}
+@media (max-width: 760px), (max-width: 899px) and (pointer: coarse) {
+  .book-overlay {
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    padding: 0;
+    overflow: hidden;
+    background: var(--paper);
+  }
+  .book-overlay::before { content: none; }
+  .book-overlay .reader-bar { flex: none; }
+  .book-stage {
+    flex: 1;
+    width: 100%;
+    min-height: 0;
+    aspect-ratio: auto;
+  }
+  .book-overlay .book-spread {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .book-overlay[data-book-theme] .book-page {
+    border-radius: 0;
+    background: var(--paper);
+  }
+  .book-page-inner { box-shadow: none; }
+  .book-page-scroll {
+    padding: clamp(12px, 2.5dvh, 22px) max(18px, env(safe-area-inset-right)) 8px max(18px, env(safe-area-inset-left));
+  }
+  .book-page-footer {
+    height: calc(44px + env(safe-area-inset-bottom));
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  .book-turn {
+    bottom: env(safe-area-inset-bottom);
+    width: 44px;
+    height: 44px;
+  }
+  .book-previous { left: max(10px, env(safe-area-inset-left)); }
+  .book-next { right: max(10px, env(safe-area-inset-right)); }
 }
 
 .book-page[data-page-kind="cover"] .book-page-scroll,

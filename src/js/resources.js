@@ -1,5 +1,11 @@
 const styles = new Map();
 
+export function canPreload() {
+  const connection = navigator.connection;
+  return !document.hidden && !connection?.saveData && !/2g$/.test(connection?.effectiveType ?? "") &&
+    !matchMedia("(prefers-reduced-data: reduce)").matches;
+}
+
 export function loadStyles(href) {
   if (styles.has(href)) return styles.get(href);
   const link = document.createElement("link");
@@ -26,14 +32,14 @@ export function loadStyles(href) {
   return promise;
 }
 
-export async function requestJSON(url, { cache = "default", signal } = {}) {
+export async function requestJSON(url, { cache = "default", priority, signal } = {}) {
   const controller = new AbortController();
   const abort = () => controller.abort();
   const timer = setTimeout(abort, 12000);
   if (signal?.aborted) abort();
   else signal?.addEventListener("abort", abort, { once: true });
   try {
-    const response = await fetch(url, { cache, signal: controller.signal });
+    const response = await fetch(url, { cache, priority, signal: controller.signal });
     if (!response.ok) throw new Error(`Request failed with HTTP ${response.status}.`);
     return await response.json();
   } finally {

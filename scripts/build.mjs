@@ -7,7 +7,7 @@ import { FEATURED_ID, PAGE_SIZE, SUBJECTS, ideaMedia, ideaPath, inSubject, summa
 import { featureOrder } from "../src/js/daily-catalog.js";
 import { paginationPaths } from "../src/js/catalog-view.js";
 import { escapeHTML as escape } from "../src/js/html.js";
-import { BOOK_STARTUP_MS, READ_VIEW_KEY } from "../src/js/reader-route.js";
+import { BOOK_STARTUP_MS, BOOK_STYLES, COVER_ENTRY_KEY, COVER_ENTRY_MAX_AGE, READ_VIEW_KEY } from "../src/js/reader-route.js";
 import { readContent } from "./content.mjs";
 import { renderArticle, renderCatalog, renderPage } from "./render.mjs";
 
@@ -41,8 +41,45 @@ async function publicFiles() {
   return [...files].sort();
 }
 
-// Keep the startup gate usable even if the application entry itself is delayed.
-const readerStartup = `(()=>{let text=false;try{text=localStorage.getItem("theorama:${READ_VIEW_KEY}")==='"text"';}catch{}if(location.hash==="#book"||(!location.hash&&!text)){const root=document.documentElement;const deadline=String(Date.now()+${BOOK_STARTUP_MS});root.dataset.bookStartup=deadline;setTimeout(()=>{if(root.dataset.bookStartup===deadline)delete root.dataset.bookStartup;},${BOOK_STARTUP_MS});}})();`;
+// Discover book resources before the entry module is ready. The gate still
+// clears if the entry itself fails or never claims the loading screen.
+const readerStartup = `(() => {
+  const root = document.documentElement;
+  let cover;
+  try {
+    const raw = sessionStorage.getItem("${COVER_ENTRY_KEY}");
+    if (raw) {
+      sessionStorage.removeItem("${COVER_ENTRY_KEY}");
+      const entry = JSON.parse(raw);
+      const age = Date.now() - entry?.at;
+      if (entry?.path === location.pathname && age >= 0 && age < ${COVER_ENTRY_MAX_AGE}) cover = raw;
+    }
+  } catch {}
+  let text = false;
+  try { text = localStorage.getItem("theorama:${READ_VIEW_KEY}") === '"text"'; } catch {}
+  if (location.hash !== "#book" && (location.hash || text)) {
+    if (cover && (!location.hash || location.hash === "#text")) root.dataset.articleEntry = "";
+    return;
+  }
+  if (cover) root.dataset.bookEntry = cover;
+  root.dataset.bookStartup = "";
+  setTimeout(() => {
+    if (root.dataset.bookStartup === "") delete root.dataset.bookStartup;
+  }, ${BOOK_STARTUP_MS});
+  const { assets, readerId } = document.currentScript.dataset;
+  for (const [path, as] of [
+    ["src/js/book.js"], ["src/vendor/page-flip/page-flip.js"],
+    ...${JSON.stringify(BOOK_STYLES)}.map((path) => [path, "style"]),
+    [\`ideas/\${readerId}/idea.json\`, "fetch"],
+  ]) {
+    const link = document.createElement("link");
+    link.rel = as ? "preload" : "modulepreload";
+    if (as) link.as = as;
+    if (as === "fetch") link.crossOrigin = "anonymous";
+    link.href = assets + path;
+    document.head.append(link);
+  }
+})();`;
 const startupHash = createHash("sha256").update(readerStartup).digest("base64");
 const policy = [
   "default-src 'self'", `script-src 'self' 'sha256-${startupHash}'`, "style-src 'self'", "style-src-attr 'unsafe-inline'",
@@ -150,7 +187,7 @@ async function emit(stage, ideas, { site, base, indexable }, contentRoot) {
     const path = ideaPath(base, idea.id);
     await page(path, {
       title: `${idea.title} · Theorama`, summary: idea.description,
-      earlyScript: readerStartup,
+      earlyScript: readerStartup, readerId: idea.id,
       pageData: `data-article="${escape(idea.id)}"`,
       main: renderArticle(idea, { base, assets: assetBase, minutes, related }),
     });

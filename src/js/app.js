@@ -11,14 +11,48 @@ const { base, assets, article, catalog } = document.body.dataset;
 const overlays = createOverlays();
 const appearance = createAppearance();
 const reading = createReadingState();
-const drawer = createDrawer({ overlays, assets, appearance, notice });
+const drawer = createDrawer({ overlays, assets, appearance, notice, onExitWorkspace: exitWorkspace });
 mountAnimationControls(notice);
 activateAnimations(document);
 const context = { base, assets, appearance, drawer, overlays, reading, notice };
 
+let leavingWorkspace = false;
+
+function workspaceRoute() {
+  const pane = location.hash.slice(1);
+  if (pane === "feedback") return "about";
+  return ["notes", "about", "appearance"].includes(pane) ? pane : "";
+}
+
+function syncWorkspace() {
+  leavingWorkspace = false;
+  const pane = workspaceRoute();
+  if (pane) drawer.open(pane, undefined, { full: true });
+  else if (drawer.isWorkspace()) drawer.close();
+}
+
+function exitWorkspace() {
+  if (leavingWorkspace) return;
+  if (history.state?.theoramaWorkspace) {
+    leavingWorkspace = true;
+    history.back();
+    return;
+  }
+  const hash = article ? "#text" : "";
+  history.replaceState(history.state, "", location.pathname + location.search + hash);
+  syncWorkspace();
+}
+
 document.querySelectorAll(".header-actions [data-pane]").forEach((button) => {
   button.hidden = false;
-  button.addEventListener("click", () => drawer.open(button.dataset.pane));
+  button.addEventListener("click", () => {
+    if (leavingWorkspace) return;
+    const pane = button.dataset.pane;
+    if (pane === workspaceRoute()) return;
+    if (workspaceRoute()) history.replaceState(history.state, "", `#${pane}`);
+    else history.pushState({ theoramaWorkspace: true }, "", `#${pane}`);
+    syncWorkspace();
+  });
 });
 
 function legacyRoute() {
@@ -32,15 +66,18 @@ function legacyRoute() {
 
 if (!legacyRoute()) {
   if (article) import("./article.js").then((module) => module.mountArticle(context))
-    .catch(() => notice("Interactive reading tools couldn’t load. The article is still available.", { type: "error" }));
+    .catch(() => {
+      delete document.documentElement.dataset.bookStartup;
+      notice("Interactive reading tools couldn’t load. The article is still available.", { type: "error" });
+    });
   if (catalog !== undefined) import("./catalog.js").then((module) => module.mountCatalog(context))
     .catch(() => notice("Search couldn’t load. You can still browse ideas by subject.", { type: "error" }));
-  if (["appearance", "notes", "about", "feedback"].includes(location.hash.slice(1))) {
-    const panel = location.hash.slice(1);
-    drawer.open(panel === "feedback" ? "about" : panel);
-  }
+  syncWorkspace();
 }
-window.addEventListener("hashchange", legacyRoute);
+window.addEventListener("popstate", syncWorkspace);
+window.addEventListener("hashchange", () => {
+  if (!legacyRoute()) syncWorkspace();
+});
 
 document.addEventListener("error", (event) => {
   const media = event.target;

@@ -126,5 +126,5 @@ const painted = new Set([
 
 export function atlasPlate(id, assets, lazy = false) {
   if (!painted.has(id)) return illustration(id);
-  return `<img class="atlas-plate" src="${escapeHTML(assets)}assets/atlas/${id}.webp" width="600" height="380" alt="" decoding="async"${lazy ? ' loading="lazy"' : ""} />`;
+  return `<img class="atlas-plate" src="${escapeHTML(assets)}assets/atlas/${id}.webp" width="600" height="380" alt="" decoding="async"${lazy ? ' loading="lazy" fetchpriority="low"' : ""} />`;
 }

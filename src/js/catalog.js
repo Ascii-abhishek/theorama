@@ -1,11 +1,12 @@
 import { PAGE_SIZE, ideaPath, inSubject, normalizeSearch, validateSummary } from "./content-model.js";
 import { cardHTML, syncReadButton } from "./catalog-view.js";
 import { colorForDay, dailyCards, dailySlots, localDay } from "./daily-catalog.js";
-import { requestJSON } from "./resources.js";
+import { canPreload, requestJSON } from "./resources.js";
 import { readPreference, writePreference } from "./preferences.js";
 import { mountHeroBook } from "./hero-book.js";
+import { rememberCoverClick } from "./reader-entrance.js";
 
-export function mountCatalog({ base, assets, reading, notice }) {
+export function mountCatalog({ base, assets, appearance, reading, notice }) {
   const $ = (id) => document.getElementById(id);
   const search = $("search");
   const grid = $("ideas-grid");
@@ -26,6 +27,38 @@ export function mountCatalog({ base, assets, reading, notice }) {
   let hideRead = readPreference("hide-read", false) === true;
   let daily, refreshingDay, dailyTimer;
   let page = 1, generation = 0, pendingCount = 0, timer, cached, loadingIndex, incomplete = false;
+
+  let readerModule, pendingIdea;
+  const warmedIdeas = new Set();
+  const canWarmReader = () => appearance.get().view === "book" && canPreload();
+
+  function warmReader() {
+    readerModule ??= import("./book.js").catch(() => {});
+  }
+
+  function warmIdea(event) {
+    const link = event.target.closest(".idea-card-open, .feature-open");
+    const id = link?.closest("[data-idea-id]")?.dataset.ideaId;
+    if (!id || link.contains(event.relatedTarget) || !canWarmReader()) return;
+    warmReader();
+    if (pendingIdea || warmedIdeas.has(id)) return;
+    pendingIdea = requestJSON(`${assets}ideas/${id}/idea.json`, { priority: "low" })
+      .then(() => warmedIdeas.add(id)).catch(() => {}).finally(() => { pendingIdea = null; });
+  }
+
+  if (window.IntersectionObserver) {
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting || !canWarmReader()) return;
+      observer.disconnect();
+      warmReader();
+    }, { rootMargin: "240px" });
+    const watchCollection = () => observer.observe($("collection"));
+    if (document.readyState === "complete") watchCollection();
+    else window.addEventListener("load", watchCollection, { once: true });
+  }
+  grid.addEventListener("pointerover", warmIdea);
+  grid.addEventListener("focusin", warmIdea);
+  grid.addEventListener("click", (event) => rememberCoverClick(event, appearance.get().reducedMotion));
 
   const indexToggle = $("index-toggle");
   const compactIndex = window.matchMedia("(max-width: 900px)");
@@ -280,7 +313,8 @@ export function mountCatalog({ base, assets, reading, notice }) {
     }
   });
   document.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || document.documentElement.classList.contains("overlay-open") ||
+    if (event.defaultPrevented || document.body.hasAttribute("data-workspace") ||
+        document.documentElement.classList.contains("overlay-open") ||
         /INPUT|TEXTAREA|SELECT/.test(event.target.tagName) && event.target !== search ||
         event.target.isContentEditable) return;
     if (event.key === "/" && event.target !== search) {

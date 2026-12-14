@@ -695,22 +695,36 @@ html[data-theme="rose"], [data-reader-theme="rose"], .drawer[data-note-theme="ro
   .article-prose { max-width: none; }
 }
 
+html[data-article-entry]:not(.motion-off) .article-main .article {
+  animation: article-entry-fade 290ms ease-out;
+}
+@keyframes article-entry-fade {
+  from { opacity: .12; }
+  to { opacity: 1; }
+}
 .reader-loading { display: none; }
-html[data-book-startup] .article-main .reading-tools,
-html.book-present .article-main .reading-tools,
+html[data-book-startup] .article-main .reader-bar,
+html.book-present .article-main .reader-bar,
 html[data-book-startup] .article,
 html.book-present .article { visibility: hidden; }
 html[data-book-startup]:not(:has(#text:target)) .reader-loading {
   position: fixed;
   inset: 16vh 1rem auto;
+  width: min(22rem, calc(100% - 2rem));
+  margin-inline: auto;
+  padding: 1.75rem 1rem;
   display: grid;
   justify-items: center;
   gap: .8rem;
-  color: var(--muted);
+  color: var(--ink);
+  background: var(--fibres), var(--paper);
+  border: 3px double var(--brass);
+  box-shadow: 2px 3px color-mix(in srgb, var(--brass) 45%, var(--paper)), 0 8px 20px #0002;
 }
 html[data-book-startup]:has(#text:target) .article,
-html[data-book-startup]:has(#text:target) .article-main .reading-tools { visibility: visible; }
+html[data-book-startup]:has(#text:target) .article-main .reader-bar { visibility: visible; }
 .reader-loading p { margin: 0; }
+.reader-loading a { text-decoration: underline; text-underline-offset: 3px; }
 .reader-spinner {
   width: 1.75rem;
   aspect-ratio: 1;
@@ -753,10 +767,9 @@ html[data-book-startup]:has(#text:target) .article-main .reading-tools { visibil
 .article-main[data-focus-mode="dark"] {
   background: linear-gradient(90deg, color-mix(in srgb, #151b16 33%, var(--paper)), var(--paper) 20% 80%, color-mix(in srgb, #151b16 33%, var(--paper)));
 }
+.reader-bar { display: contents; }
+.reader-bar-title:not(.sr-only) { display: none; }
 .reading-tools {
-  --tools-safe-left: env(safe-area-inset-left, 0px);
-  --tools-safe-right: env(safe-area-inset-right, 0px);
-  --tools-safe-bottom: env(safe-area-inset-bottom, 0px);
   position: fixed;
   inset-inline-end: max(.7rem, env(safe-area-inset-right));
   inset-block: 0;
@@ -840,49 +853,72 @@ html[data-book-startup]:has(#text:target) .article-main .reading-tools { visibil
   .reading-keys { inset-block-start: 68px; transform: none; max-block-size: calc(100dvh - 5rem); overflow-y: auto; }
 }
 @media (max-width: 760px), (max-width: 899px) and (pointer: coarse) {
-  .article-main { padding-inline: max(20px, env(safe-area-inset-left)) max(20px, env(safe-area-inset-right)); }
-  .article-main .article { scroll-margin-top: 80px; }
-  .reading-tools {
-    inset: var(--tools-y, 50dvh) auto auto var(--tools-x, calc(100% - 56px));
-    width: 44px;
-    height: 44px;
+  :root { --reader-bar-height: calc(56px + env(safe-area-inset-top)); }
+  .article-main {
+    --article-left: max(20px, env(safe-area-inset-left));
+    --article-right: max(20px, env(safe-area-inset-right));
+    padding-block-start: 0;
+    padding-inline: var(--article-left) var(--article-right);
   }
-  .reading-tools [data-reading-key="close"] { display: none; }
-  .reading-tools .reading-key { width: 44px; height: 44px; }
-  .reading-tools-toggle {
-    display: grid;
-    touch-action: none;
-    cursor: grab;
-    user-select: none;
-    -webkit-user-select: none;
-    -webkit-touch-callout: none;
-  }
-  .reading-tools[data-dragging="true"] .reading-tools-toggle { cursor: grabbing; }
-  .reading-keys {
-    inset-block-start: 54px;
-    transform: none;
-    width: 166px;
-    grid-template-columns: repeat(3, 44px);
-    gap: 8px;
+  .article-main[data-focus-mode] { background: var(--paper); }
+  .article-main :is(.article, .article-prose [id]) { scroll-margin-top: calc(var(--reader-bar-height) + 8px); }
+  .reader-bar {
+    --reader-left: max(16px, env(safe-area-inset-left));
+    --reader-right: max(12px, env(safe-area-inset-right));
+    position: relative;
+    z-index: 12;
+    display: flex;
     align-items: center;
-    max-block-size: var(--keys-space, calc(50dvh - 80px));
+    gap: 12px;
+    min-block-size: var(--reader-bar-height);
+    padding-block-start: env(safe-area-inset-top);
+    padding-inline: var(--reader-left) var(--reader-right);
+    color: var(--ink);
+    background: var(--paper);
+    border-block-end: 1px solid var(--line);
+  }
+  .article-main .reader-bar {
+    position: sticky;
+    inset-block-start: 0;
+    margin-inline: calc(-1 * var(--article-left)) calc(-1 * var(--article-right));
+  }
+  .reader-bar > .reader-bar-title {
+    position: static;
+    clip: auto;
+    display: block;
+    flex: 1;
+    min-inline-size: 0;
+    inline-size: auto;
+    block-size: auto;
+    margin: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font: 500 17px/1.5 system-ui, sans-serif;
+  }
+  .reader-bar .reading-tools { position: static; flex: none; inline-size: auto; }
+  .reading-tools :is([data-reading-key="close"], [data-reading-key="focus"]) { display: none; }
+  .reading-tools .reading-key { width: 44px; height: 44px; }
+  .reading-tools-toggle { display: grid; }
+  .reading-keys {
+    inset-block-start: calc(100% + 1px);
+    inset-inline-end: var(--reader-right);
+    transform: none;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 10px 8px;
+    inline-size: max-content;
+    max-inline-size: calc(100% - var(--reader-left) - var(--reader-right));
+    max-block-size: calc(100dvh - var(--reader-bar-height));
     overflow-y: auto;
-    padding: 8px 8px 12px;
-    background: color-mix(in srgb, var(--paper) 94%, transparent);
-    border-radius: .65rem;
+    padding: 8px 8px 14px;
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0 0 .65rem .65rem;
     box-shadow: 0 4px 20px #1418101a;
     overscroll-behavior: contain;
   }
-  .reading-tools[data-panel-side="above"] .reading-keys { inset-block-start: auto; inset-block-end: 54px; }
-  .reading-tools[data-panel-align="left"] .reading-keys { inset-inline-end: auto; inset-inline-start: 0; }
-  .reading-keys:not([hidden]) { animation: reading-keys-in .25s ease-out both; }
-  .reading-keys:not([hidden]) > * {
-    animation: reading-keys-in .25s cubic-bezier(.2, .8, .2, 1) both;
-    animation-delay: calc(var(--key-order) * 18ms);
-  }
+  .reading-keys .reading-key { flex: none; }
   .reading-key-label { display: none; }
-}
-@keyframes reading-keys-in {
-  from { opacity: 0; translate: 64px 0; }
-  to { opacity: 1; translate: 0 0; }
 }

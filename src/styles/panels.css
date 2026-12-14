@@ -1,10 +1,47 @@
-/* Keep the typing area above the on-screen keyboard. The drawer supplies the width and header. */
+body[data-workspace] {
+  --workspace-top: 0px;
+  --workspace-bottom: 0px;
+}
+html:has(body[data-workspace]) { overflow: hidden; }
+body[data-workspace] .site-main { visibility: hidden; }
+.drawer.is-workspace {
+  inset: var(--workspace-top) 0 var(--workspace-bottom) var(--rail);
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  z-index: 6;
+  animation: none;
+  box-shadow: none;
+  outline: none;
+}
+.is-workspace #drawer-label { font: 400 clamp(22px, 2vw, 28px)/1.15 "Instrument Serif", Georgia, serif; }
+.drawer.is-workspace:focus-visible #drawer-label { outline: 2px solid var(--gold); outline-offset: 4px; }
+.is-workspace .drawer-topbar { padding-inline: clamp(14px, 3vw, 42px); }
+
+/* Keep the writing surface above the on-screen keyboard. */
 .drawer.is-notes {
   top: var(--notes-viewport-top, 0px);
   bottom: auto;
   height: var(--notes-viewport-height, 100dvh);
   color: var(--ink);
 }
+.drawer.is-workspace.is-notes {
+  top: calc(var(--workspace-top) + var(--notes-viewport-top, 0px));
+  bottom: auto;
+  height: calc(var(--notes-viewport-height, 100dvh) - var(--workspace-top) - var(--workspace-bottom));
+}
+.is-notes .drawer-topbar {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  height: auto;
+  min-height: 64px;
+  column-gap: clamp(12px, 2vw, 28px);
+  padding-block: 6px;
+}
+.is-notes .drawer-topbar .close-button { grid-column: 3; grid-row: 1; }
+.drawer-tabs { min-width: 0; }
 
 /* A frontispiece and a signed letter share a single bordered leaf. */
 .is-about .drawer-scroll {
@@ -37,6 +74,12 @@
 .author-letter footer { display: grid; justify-items: start; gap: 3px; margin-top: 22px; }
 .author-signature { font: 38px/1 var(--handwriting); color: var(--accent); }
 .author-credit { padding-top: 5px; border-top: 1px solid var(--line); font: 12px/1.4 var(--sans); color: var(--muted); }
+.is-workspace .author-sheet {
+  flex: 0 0 auto;
+  align-self: center;
+  width: min(calc(100% - 32px), 70rem);
+  margin: clamp(24px, 4vw, 58px) auto;
+}
 
 /* Cloth-backed samples and raised brass settings on a printed sheet. */
 .is-appearance .drawer-scroll { background: var(--fibres), var(--paper); }
@@ -76,7 +119,50 @@
 .reading-size-control output { padding: 4px 2px; border-bottom: 3px double var(--line); color: var(--ink); }
 .reading-size-slider { accent-color: var(--brass); }
 .drawer.is-appearance button:focus-visible, .drawer.is-appearance input:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.is-workspace .appearance-settings {
+  max-width: 70rem;
+  margin: clamp(24px, 4vw, 58px) auto;
+  width: calc(100% - 32px);
+}
+@media (min-width: 850px) {
+  .is-workspace .author-sheet {
+    display: grid;
+    grid-template-columns: 1.2fr 1fr;
+    align-items: center;
+    gap: clamp(24px, 4vw, 64px);
+  }
+  .is-workspace .author-letter { margin: 0; }
+  .is-workspace .appearance-settings {
+    display: grid;
+    align-items: start;
+    grid-template-columns: minmax(0, .92fr) minmax(0, 1fr);
+    gap: clamp(24px, 4vw, 60px);
+  }
+  .is-workspace .appearance-reading .reading-style-art { height: clamp(128px, 17vw, 230px); }
+}
+@media (max-width: 900px) {
+  body[data-workspace] { --workspace-top: 64px; padding-block-start: var(--workspace-top); }
+  body[data-workspace] .site-header { position: fixed; inset: 0 0 auto; }
+}
 @media (max-width: 620px) {
   .appearance-settings { margin: 7px; padding: 18px; }
   .author-sheet { margin: 8px; }
+  .is-notes .drawer-topbar { grid-template-columns: minmax(0, 1fr) auto; min-height: 54px; }
+  .is-notes .drawer-topbar .close-button { grid-column: 2; }
+  .drawer-tabs { grid-column: 1 / -1; }
+}
+@media (max-width: 600px) {
+  body[data-workspace] {
+    --workspace-top: 0px;
+    --workspace-bottom: calc(56px + max(3px, env(safe-area-inset-bottom)));
+  }
+  body[data-workspace] .site-header { height: 0; border: 0; }
+  body[data-workspace] .wordmark { visibility: hidden; }
+  body[data-notebook-keyboard] { --workspace-bottom: 0px; }
+  body[data-notebook-keyboard] .header-actions { visibility: hidden; }
+  .drawer.is-workspace { border: 0; }
+  .is-workspace .author-sheet, .is-workspace .appearance-settings {
+    width: calc(100% - 16px);
+    margin: 8px auto;
+  }
 }

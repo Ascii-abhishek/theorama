@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
@@ -86,6 +86,8 @@ try {
   await check("the hero book pairs the artwork on each spread and restores the opening page", async (page) => {
     const requested = [];
     page.on("request", (request) => requested.push(request.url()));
+    const warmSpread = Promise.all(["tide-watch", "tide-bearer"].map((id) =>
+      page.waitForResponse((response) => new RegExp(`/${id}(?:-small)?\\.webp$`).test(response.url()) && response.ok())));
     await page.goto(origin);
     const book = page.locator(".atlas-intro");
     const prev = book.getByRole("button", { name: "Previous spread" });
@@ -95,7 +97,8 @@ try {
     assert.ok(await prev.isDisabled());
     assert.equal(await home.isVisible(), false);
     assert.equal(await count.textContent(), "1 / 4");
-    assert.ok(!requested.some((url) => /tide-watch|tide-bearer|night-garden|moth-and-flame|golden-seed|star-orchard/.test(url)));
+    await warmSpread;
+    assert.ok(!requested.some((url) => /night-garden|moth-and-flame|golden-seed|star-orchard/.test(url)));
     const pairs = [
       ["The Tide Watch", "The Tide Bearer"],
       ["The Night Garden", "The Moth & the Flame"],
@@ -125,9 +128,17 @@ try {
   });
 
   await check("a failed facing illustration keeps the current spread and can be retried", async (page) => {
-    await page.route("**/tide-watch*.webp", (route) => route.abort());
+    let fail;
+    const waiting = new Promise((resolve) => { fail = resolve; });
+    await page.route("**/tide-watch*.webp", async (route) => {
+      await waiting;
+      await route.abort();
+    });
     await page.goto(origin);
     await page.getByRole("button", { name: "Next spread" }).click();
+    await page.locator(".plate-progress").waitFor();
+    assert.equal(await page.locator(".plate-number").textContent(), "1 / 4");
+    fail();
     const retry = page.locator("#site-banner-action");
     await retry.waitFor();
     assert.equal(await page.locator(".plate-number").textContent(), "1 / 4");
@@ -137,25 +148,49 @@ try {
     await page.locator("figcaption", { hasText: "The Tide Bearer" }).waitFor();
   }, { viewport: { width: 390, height: 844 } });
 
-  await check("the back of the turning leaf meets the left page at the spine", async (page) => {
-    await page.goto(origin);
-    for (const direction of ["Next", "Previous"]) {
-      await page.getByRole("button", { name: direction + " spread" }).click();
-      const board = page.locator(".turning-plate");
-      const offset = await board.evaluate((node, forward) => {
-        const animation = node.getAnimations()[0];
-        animation.pause();
-        animation.currentTime = forward ? animation.effect.getTiming().duration - 0.1 : 0.1;
-        const back = node.querySelector(".plate-verso").getBoundingClientRect();
-        const facing = document.querySelector(".atlas-facing").getBoundingClientRect();
-        const delta = [back.left - facing.left, back.right - facing.right, back.top - facing.top, back.bottom - facing.bottom];
-        animation.finish();
-        return delta;
-      }, direction === "Next");
-      assert.ok(offset.every((px) => Math.abs(px) < 2), JSON.stringify(offset));
-      await board.waitFor({ state: "detached" });
-    }
-  }, { reducedMotion: "no-preference" });
+  for (const stacked of [false, true]) {
+    await check(`the turning leaf meets the spine of the ${stacked ? "vertical" : "horizontal"} hero book`, async (page) => {
+      await page.goto(origin);
+      const book = page.locator(".atlas-intro");
+      const previous = book.getByRole("button", { name: "Previous spread" });
+      const next = book.getByRole("button", { name: "Next spread" });
+      if (stacked) {
+        const [intro, art, bookBounds, top, bottom] = await Promise.all([
+          book.locator(".intro-copy").boundingBox(),
+          book.locator(".frontispiece").boundingBox(),
+          book.boundingBox(), previous.boundingBox(), next.boundingBox(),
+        ]);
+        assert.ok(intro.y + intro.height <= art.y);
+        assert.ok(Math.abs(top.y - bookBounds.y) < 2);
+        assert.ok(Math.abs(bottom.y + bottom.height - bookBounds.y - bookBounds.height) < 2);
+        assert.ok(Math.abs(top.x + top.width / 2 - bookBounds.x - bookBounds.width / 2) < 2);
+        assert.ok(Math.abs(bottom.x - top.x) < 2);
+        assert.equal(await book.locator(".plate-number").evaluate((node) => getComputedStyle(node).fontSize), "10px");
+      }
+      for (const forward of [true, false]) {
+        const control = forward ? next : previous;
+        if (stacked) await control.press(forward ? "ArrowDown" : "ArrowUp");
+        else await control.click();
+        const board = book.locator(".turning-plate");
+        const { offset, turn } = await board.evaluate((node, movingForward) => {
+          const animation = node.getAnimations()[0];
+          const turn = animation.effect.getKeyframes().at(-1).transform;
+          animation.pause();
+          animation.currentTime = movingForward ? animation.effect.getTiming().duration - 0.1 : 0.1;
+          const back = node.querySelector(".plate-verso").getBoundingClientRect();
+          const facing = document.querySelector(".atlas-facing").getBoundingClientRect();
+          const offset = [back.left - facing.left, back.right - facing.right, back.top - facing.top, back.bottom - facing.bottom];
+          animation.finish();
+          return { offset, turn };
+        }, forward);
+        assert.ok(offset.every((px) => Math.abs(px) < 2), JSON.stringify(offset));
+        assert.equal(turn, stacked ? "rotateX(180deg)" : "rotateY(-180deg)");
+        await board.waitFor({ state: "detached" });
+      }
+      assert.equal(await book.locator(".plate-number").textContent(), "1 / 4");
+      assert.ok(await book.getByRole("heading", { level: 1 }).isVisible());
+    }, { reducedMotion: "no-preference", ...(stacked ? { viewport: { width: 390, height: 844 } } : {}) });
+  }
 
   await check("the phone index, layout switch and article contents follow the reading path", async (page) => {
     await page.goto(origin);
@@ -179,7 +214,7 @@ try {
     assert.ok(await page.locator(anchor).isVisible());
   }, { viewport: { width: 390, height: 844 } });
 
-  await check("drawer keeps the page geometry and restores focus", async (page) => {
+  await check("a workspace keeps the collection's geometry and restores focus", async (page) => {
     await page.goto(origin);
     await page.waitForFunction(() => document.body.dataset.dailyDay);
     await page.evaluate(() => document.fonts.ready);
@@ -190,9 +225,11 @@ try {
     await page.keyboard.press("Enter");
     await page.locator("#drawer").waitFor();
     assert.deepEqual(await geometry(), before);
-    await page.keyboard.press("Shift+Tab");
-    assert.equal(await page.evaluate(() => document.querySelector("#drawer").contains(document.activeElement)), true);
+    assert.equal(await page.evaluate(() => document.activeElement.id), "drawer");
+    assert.equal(await page.locator("#main").evaluate((node) => node.inert), true);
+    assert.equal(await page.locator(".site-header").evaluate((node) => node.inert), false);
     await page.keyboard.press("Escape");
+    await page.locator("#drawer").waitFor({ state: "hidden" });
     assert.equal(await page.evaluate(() => document.activeElement.dataset.pane), "appearance");
     assert.deepEqual(await geometry(), before);
   });
@@ -255,6 +292,7 @@ try {
     const href = await page.locator(".feature-open").getAttribute("href");
     await page.locator(".feature-open").click();
     await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    assert.equal(await page.locator(".book-entry").count(), 0);
     assert.equal(new URL(page.url()).pathname, href);
     assert.equal(await page.locator("article.article").isVisible(), false);
     await page.mouse.click(5, 100);
@@ -265,7 +303,88 @@ try {
     await page.waitForURL(origin);
   });
 
-  await check("slow book startup shows a spinner then stays on the complete article", async (page) => {
+  await check("a selected hardback swings open into the reader once", async (page) => {
+    await page.goto(origin);
+    await page.waitForFunction(() => document.body.dataset.dailyDay);
+    const tile = page.locator(".featured-card");
+    const heading = tile.locator("h3");
+    const title = await heading.textContent();
+    const art = await tile.locator(".atlas-plate").getAttribute("src");
+    const background = await tile.evaluate((node) => getComputedStyle(node).backgroundColor);
+    await heading.hover();
+    await page.waitForFunction((color) => getComputedStyle(document.querySelector(".featured-card")).backgroundColor !== color, background);
+    assert.equal(await heading.evaluate((node) => getComputedStyle(node).textDecorationLine), "none");
+    await tile.locator(".feature-open").click();
+    const entrance = page.locator(".book-entry");
+    const cover = entrance.locator(".book-entry-front");
+    await entrance.waitFor();
+    assert.equal(await cover.locator("h3").textContent(), title);
+    assert.equal(await cover.locator(".atlas-plate").getAttribute("src"), art);
+    const { turn, duration } = await cover.locator("..").evaluate((node) => {
+      const effect = node.getAnimations()[0].effect;
+      return { turn: effect.getKeyframes().at(-1).transform, duration: effect.getTiming().duration };
+    });
+    assert.equal(turn, "rotateY(-168deg)");
+    assert.equal(duration, 650);
+    await entrance.waitFor({ state: "detached" });
+    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    await page.reload();
+    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    assert.equal(await entrance.count(), 0);
+  }, { reducedMotion: "no-preference" });
+
+  await check("opening a cover in Article mode fades the text into view", async (page) => {
+    await page.addInitScript(() => localStorage.setItem("theorama:reader-view", '"text"'));
+    await page.goto(origin);
+    await page.waitForFunction(() => document.body.dataset.dailyDay);
+    await page.locator(".feature-open").click();
+    const article = page.locator("article.article");
+    await article.waitFor();
+    assert.equal(await article.evaluate((node) => getComputedStyle(node).animationName), "article-entry-fade");
+    assert.equal(await page.locator(".book-entry, .book-overlay").count(), 0);
+    await page.reload();
+    await article.waitFor();
+    assert.equal(await article.evaluate((node) => getComputedStyle(node).animationName), "none");
+  }, { reducedMotion: "no-preference", viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  await check("on a phone the compact cover opens the book separately from its bookmark", async (page) => {
+    await page.goto(origin);
+    await page.waitForFunction(() => document.body.dataset.dailyDay);
+    await page.getByRole("button", { name: "List view" }).click();
+    const card = page.locator(".featured-card");
+    const bookmark = card.getByRole("button", { name: /^Mark .* as read$/ });
+    const title = card.getByRole("heading");
+    const [titleBounds, bookmarkBounds] = await Promise.all([title.boundingBox(), bookmark.boundingBox()]);
+    assert.ok(titleBounds.x + titleBounds.width <= bookmarkBounds.x);
+    const href = await card.locator(".feature-open").getAttribute("href");
+    await bookmark.click();
+    assert.equal(await card.locator(".read-status").getAttribute("aria-pressed"), "true");
+    assert.equal(new URL(page.url()).pathname, "/");
+    await title.click();
+    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    assert.equal(new URL(page.url()).pathname, href);
+  }, { viewport: { width: 320, height: 680 }, hasTouch: true });
+
+  await check("the book still opens after more than three seconds of loading", async (page) => {
+    let release;
+    const waiting = new Promise((resolve) => { release = resolve; });
+    const requested = page.waitForRequest("**/book.js");
+    await page.route("**/book.js", async (route) => {
+      await waiting;
+      await route.continue();
+    });
+    await page.goto(origin + path, { waitUntil: "commit" });
+    await requested;
+    await page.locator("#read-text-now").waitFor();
+    await page.waitForTimeout(3200);
+    assert.ok(await page.locator("#read-text-now").isVisible());
+    assert.equal(await page.locator("article.article").isVisible(), false);
+    release();
+    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    assert.equal(new URL(page.url()).hash, "");
+  });
+
+  await check("choosing text during startup keeps the article open when the book arrives", async (page) => {
     let release;
     const waiting = new Promise((resolve) => { release = resolve; });
     await page.route("**/book.js", async (route) => {
@@ -273,14 +392,12 @@ try {
       await route.continue();
     });
     await page.goto(origin + path, { waitUntil: "commit" });
-    await page.locator("#read-text-now").waitFor();
-    assert.equal(await page.locator("article.article").isVisible(), false);
+    await page.locator("#read-text-now").click();
     await page.locator("article.article").waitFor();
-    assert.match(await page.locator("#book-status").textContent(), /taking a little longer/);
     release();
-    await page.waitForFunction(() => location.hash === "#text");
-    await chooseStyle(page, "book");
-    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    await page.waitForLoadState();
+    assert.equal(new URL(page.url()).hash, "#text");
+    assert.equal(await page.locator(".book-overlay:visible").count(), 0);
   });
 
   await check("the featured idea, order and tile colors follow the local date", async (page) => {
@@ -397,82 +514,108 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem("theorama:reader-view")), '"text"');
   });
 
-  await check("mobile controls float over full-width content and stay below the title", async (page) => {
+  await check("mobile reading controls open under the title and wrap within the viewport", async (page) => {
+    await page.addInitScript(() => {
+      const synth = new EventTarget();
+      synth.getVoices = () => [];
+      synth.speak = () => {};
+      synth.cancel = () => {};
+      Object.defineProperty(window, "speechSynthesis", { value: synth });
+      window.SpeechSynthesisUtterance = class {};
+    });
     await page.goto(origin + path);
     const book = page.locator(".book-overlay[data-layout-pending=false]");
     await book.waitFor();
-    const toggle = book.locator(".reading-tools-toggle");
-    await toggle.waitFor();
-    const close = book.locator("[data-reading-key=close]");
-    assert.equal(await close.isVisible(), false);
+    const bar = book.locator(".reader-bar");
+    const title = bar.locator("#book-dialog-title");
+    const toggle = bar.locator(".reading-tools-toggle");
+    const panel = bar.locator(".reading-keys");
+    assert.equal(await title.textContent(), homeTitle);
+    await title.waitFor();
+    const titleBox = await title.boundingBox();
     const toggleBox = await toggle.boundingBox();
-    const titleBox = await book.locator("#book-dialog-title").boundingBox();
-    const stageBox = await book.locator(".book-stage").boundingBox();
-    assert.ok(toggleBox.y > titleBox.y + titleBox.height);
-    assert.ok(toggleBox.y + toggleBox.height <= stageBox.y);
-    assert.equal(await book.locator(".reading-keys").isVisible(), false);
+    const barBox = await bar.boundingBox();
+    const stage = book.locator(".book-stage");
+    const stageBox = await stage.boundingBox();
+    assert.ok(toggleBox.x > titleBox.x + titleBox.width);
+    assert.ok(toggleBox.x + toggleBox.width >= 374);
+    assert.ok(toggleBox.y >= barBox.y && toggleBox.y + toggleBox.height <= barBox.y + barBox.height);
+    assert.ok(Math.abs(stageBox.y - (barBox.y + barBox.height)) <= 1);
+    assert.ok(stageBox.x === 0 && stageBox.width === 390 && stageBox.y + stageBox.height === 800);
+    assert.equal(await panel.isVisible(), false);
     await toggle.click();
     assert.equal(await toggle.getAttribute("aria-expanded"), "true");
-    const keyPositions = await book.locator(".reading-keys button:visible").evaluateAll((nodes) =>
-      nodes.map((button) => [button.getBoundingClientRect().x, button.getBoundingClientRect().y]));
-    assert.equal(new Set(keyPositions.map(([x]) => x)).size, 3);
+    assert.ok(await panel.isVisible());
+    assert.ok((await panel.boundingBox()).y >= barBox.y + barBox.height);
+    assert.deepEqual(await stage.boundingBox(), stageBox);
+    assert.equal(await panel.locator("[data-reading-key=focus]").isVisible(), false);
+    assert.equal(await panel.locator("[data-reading-key=close]").isVisible(), false);
+
+    const rowCount = () => panel.locator("button:visible").evaluateAll((buttons) =>
+      new Set(buttons.map((button) => button.getBoundingClientRect().y)).size);
+    assert.equal(await rowCount(), 1);
+    await panel.locator("[data-reading-key=listen]").click();
+    assert.equal(await rowCount(), 1);
+    await page.setViewportSize({ width: 260, height: 600 });
+    await book.waitFor();
+    assert.equal(await rowCount(), 2);
+    const narrowPanel = await panel.boundingBox();
+    assert.ok(narrowPanel.x >= 0 && narrowPanel.x + narrowPanel.width <= 260);
+    await page.keyboard.press("Escape");
+    assert.equal(await panel.isVisible(), false);
+    assert.equal(await toggle.evaluate((node) => node === document.activeElement), true);
+
+    await page.setViewportSize({ width: 390, height: 800 });
     await chooseStyle(page, "text");
-    const textTools = page.locator(".article-main .reading-tools");
-    assert.equal(await textTools.locator("[data-reading-key=close]").isVisible(), false);
-    assert.equal(await textTools.locator(".reading-keys").isVisible(), false);
-    const articleToggle = await textTools.locator(".reading-tools-toggle").boundingBox();
-    assert.ok(Math.abs(articleToggle.y + articleToggle.height / 2 - 400) < 2);
-    assert.equal(await page.locator(".header-slogan").isVisible(), false);
+    const textBar = page.locator(".article-main .reader-bar");
+    const textToggle = textBar.locator(".reading-tools-toggle");
+    assert.equal(await textBar.locator(".reader-bar-title").textContent(), homeTitle);
+    assert.equal(await textBar.locator(".reading-keys").isVisible(), false);
     const prose = await page.locator(".article").boundingBox();
     assert.ok(prose.width >= 330);
-    await textTools.locator(".reading-tools-toggle").click();
-    await textTools.locator("[data-reading-key=theme]").waitFor();
+    await page.evaluate(() => scrollTo(0, 850));
+    const sticky = await textBar.boundingBox();
+    assert.ok(Math.abs(sticky.y) <= 1);
+    assert.ok((await textToggle.boundingBox()).x + toggleBox.width >= 374);
+    await textToggle.click();
+    await textBar.locator("[data-reading-key=theme]").waitFor();
+    assert.equal(await textBar.locator("[data-reading-key=focus]").isVisible(), false);
   }, { viewport: { width: 390, height: 800 }, hasTouch: true });
 
-  await check("the floating mobile controls drag, clamp, and keep their position across views", async (page) => {
-    await page.goto(origin + path + "#text");
-    const tools = page.locator(".article-main .reading-tools");
-    const toggle = tools.locator(".reading-tools-toggle");
-    await toggle.waitFor();
-    const rect = await toggle.boundingBox();
-    await page.mouse.move(rect.x + 22, rect.y + 22);
-    await page.mouse.down();
-    await page.mouse.move(70, 210, { steps: 8 });
-    await page.mouse.up();
-    const moved = await toggle.boundingBox();
-    assert.ok(moved.x < 100 && moved.y < 250);
-    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
-    await toggle.click();
-    const panel = await tools.locator(".reading-keys").boundingBox();
-    assert.ok(panel.x >= 0 && panel.x + panel.width <= 390 && panel.y + panel.height <= 800);
-    await chooseStyle(page, "book");
-    const book = page.locator(".book-overlay[data-layout-pending=false]");
-    await book.waitFor();
-    const bookToggle = book.locator(".reading-tools-toggle");
-    assert.deepEqual(await bookToggle.boundingBox(), moved);
-    await bookToggle.focus();
-    await page.keyboard.press("Alt+ArrowDown");
-    assert.equal((await bookToggle.boundingBox()).y, moved.y + 24);
-    assert.equal(await book.getAttribute("data-page"), "1");
-    await page.setViewportSize({ width: 320, height: 400 });
-    const resized = await bookToggle.boundingBox();
-    assert.ok(resized.x >= 12 && resized.x + resized.width <= 320 && resized.y >= 76 && resized.y + resized.height <= 400);
-    await page.mouse.move(resized.x + 22, resized.y + 22);
-    await page.mouse.down();
-    await page.mouse.move(900, -200, { steps: 8 });
-    await page.mouse.up();
-    const clamped = await bookToggle.boundingBox();
-    assert.ok(clamped.x + clamped.width <= 320 && clamped.y >= 76);
-    await book.locator(".reading-tools").evaluate((node) => {
-      node.style.setProperty("--tools-safe-right", "34px");
-      node.style.setProperty("--tools-safe-left", "24px");
-      node.style.setProperty("--tools-safe-bottom", "34px");
-      dispatchEvent(new Event("resize"));
-    });
-    const safe = await bookToggle.boundingBox();
-    const viewportWidth = await page.evaluate(() => document.documentElement.getBoundingClientRect().width);
-    assert.ok(safe.x >= 24 && safe.x + safe.width <= viewportWidth - 34);
-  }, { viewport: { width: 390, height: 800 }, hasTouch: true });
+  if (name === "chromium") {
+    for (const reducedMotion of ["reduce", "no-preference"]) {
+      await check(`touch swipes turn pages in either direction with motion set to ${reducedMotion}`, async (page, context) => {
+        await page.goto(origin + "ideas/dunning-kruger/");
+        const book = page.locator(".book-overlay[data-layout-pending=false]");
+        await book.waitFor();
+        const spread = await book.locator(".book-spread").boundingBox();
+        const touch = await context.newCDPSession(page);
+        const swipe = async (fromX, fromY, toX, toY) => {
+          const point = (x, y) => ({ x: spread.x + x * spread.width, y: spread.y + y * spread.height });
+          await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [point(fromX, fromY)] });
+          for (const progress of [.25, .5, .75, 1]) {
+            await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [
+              point(fromX + (toX - fromX) * progress, fromY + (toY - fromY) * progress),
+            ] });
+          }
+          await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        };
+
+        await swipe(.65, .55, .36, .55);
+        await page.locator('.book-overlay[data-state=read][data-page="2"]').waitFor();
+        await swipe(.55, .62, .56, .28);
+        assert.equal(await book.getAttribute("data-page"), "2");
+        await swipe(.36, .49, .40, .49);
+        assert.equal(await book.getAttribute("data-page"), "2");
+        await swipe(.35, .49, .66, .49);
+        await page.locator('.book-overlay[data-state=read][data-page="1"]').waitFor();
+        await swipe(.35, .49, .66, .49);
+        assert.equal(await book.getAttribute("data-page"), "1");
+        await book.locator(".book-next").tap();
+        await page.locator('.book-overlay[data-state=read][data-page="2"]').waitFor();
+      }, { viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, reducedMotion });
+    }
+  }
 
   await check("mobile OS Back returns to the catalog from either reading style", async (page) => {
     for (const style of ["book", "text"]) {
@@ -695,28 +838,38 @@ try {
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   });
 
-  await check("Notebook and About use the Appearance drawer on desktop and phone", async (page) => {
+  await check("the three workspace views fill the area beside navigation on desktop and phone", async (page) => {
     await page.goto(origin);
     for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
       await page.setViewportSize(viewport);
       let reference;
       for (const pane of ["appearance", "notes", "about"]) {
-        await page.locator(`[data-pane=${pane}]`).click();
+        const link = page.locator(`[data-pane=${pane}]`);
+        await link.click();
         if (pane === "notes") await page.locator(".notes-editor[contenteditable=true]").waitFor();
-        const drawer = page.getByRole("dialog");
+        assert.equal(await link.getAttribute("aria-current"), "page");
+        assert.equal(new URL(page.url()).hash, "#" + pane);
+        const drawer = page.locator("#drawer[role=main]");
         const bounds = await drawer.boundingBox();
-        const header = await drawer.locator(".drawer-topbar").boundingBox();
+        const nav = await page.locator(".header-actions").boundingBox();
         if (pane === "appearance") {
           assert.equal(bounds.y, 0);
-          assert.equal(bounds.height, viewport.height);
-          assert.equal(bounds.x > 0, viewport.width > 580);
-          reference = [bounds, header];
-        } else {
-          assert.deepEqual([bounds, header], reference);
-        }
-        await page.keyboard.press("Escape");
-        assert.equal(await page.evaluate(() => document.activeElement.dataset.pane), pane);
+          assert.ok(bounds.x + bounds.width >= viewport.width - 20);
+          if (viewport.width > 900) {
+            const rail = await page.locator(".site-header").boundingBox();
+            assert.equal(bounds.x, rail.x + rail.width);
+            assert.equal(bounds.height, viewport.height);
+          } else {
+            assert.equal(bounds.x, 0);
+            assert.ok(Math.abs(bounds.height - nav.y) <= 1);
+          }
+          reference = bounds;
+        } else assert.deepEqual(bounds, reference);
       }
+      await page.locator(".catalog-link").click();
+      await page.locator("#drawer").waitFor({ state: "hidden" });
+      await page.locator(".collection").waitFor();
+      assert.equal(new URL(page.url()).hash, "#collection");
     }
   });
 
@@ -734,7 +887,147 @@ try {
     assert.equal(await editor.innerText(), "A thought to return to.");
     assert.equal(await toolbar.locator(".notes-size").inputValue(), "20");
     assert.equal(await toolbar.locator(".notes-color-select").inputValue(), "yellow");
+    assert.equal(await page.locator("#drawer-tabs .notes-picker").getAttribute("data-layout"), "strip");
+    assert.ok(await page.getByRole("button", { name: "Clear A thought to return to." }).isVisible());
+    assert.ok(await page.locator(".notes-footer .notes-export").isVisible());
   }, { viewport: { width: 320, height: 568 }, hasTouch: true });
+
+  await check("opening Book from the main Appearance workspace keeps the article route", async (page) => {
+    await page.goto(origin + path + "#text");
+    await page.locator("[data-pane=appearance]").click();
+    await page.locator("#drawer.is-workspace").waitFor();
+    await page.locator("[data-view-option=book]").click();
+    await page.locator("#close-drawer").click();
+    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    const url = new URL(page.url());
+    assert.equal(url.pathname, "/" + path);
+    assert.equal(url.hash, "#book");
+  });
+
+  await check("notebook tabs restore the last sheet, discard empty sheets, and export Markdown and ZIP", async (page) => {
+    await page.goto(origin + "#notes");
+    const editor = page.locator(".notes-editor[contenteditable=true]");
+    const add = page.getByRole("button", { name: "New note" });
+    const tabs = page.getByRole("tab");
+    const saved = () => page.waitForFunction(() => document.querySelector(".notes-status")?.textContent === "Saved in this browser");
+    await editor.waitFor();
+    assert.equal(await tabs.count(), 1);
+    await editor.fill("Workshop ideas");
+    await add.click();
+    assert.equal(await tabs.count(), 2);
+    await tabs.first().click();
+    assert.equal(await tabs.count(), 1);
+    await add.click();
+    await editor.fill("Reading list · 月");
+    await saved();
+    await page.reload();
+    await editor.waitFor();
+    assert.equal(await editor.innerText(), "Reading list · 月");
+    const selected = page.getByRole("tab", { selected: true });
+    assert.equal(await selected.textContent(), "Reading list · 月");
+    await selected.press("Home");
+    assert.equal(await editor.innerText(), "Workshop ideas");
+    await selected.press("End");
+    assert.equal(await editor.innerText(), "Reading list · 月");
+
+    await page.getByText("Export", { exact: true }).click();
+    const markdown = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download this note (.md)" }).click();
+    assert.equal(await readFile(await (await markdown).path(), "utf8"), "Reading list · 月");
+    const archive = page.waitForEvent("download");
+    await page.getByRole("button", { name: "Download notebook (.zip)" }).click();
+    const zip = await archive;
+    assert.equal(zip.suggestedFilename(), "theorama-notebook.zip");
+    const bytes = await readFile(await zip.path());
+    assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+    assert.ok(bytes.includes("Workshop ideas") && bytes.includes("Reading list · 月") && bytes.includes("notebook.json"));
+
+    await editor.fill("");
+    await tabs.first().click();
+    assert.equal(await tabs.count(), 1);
+    for (let number = 2; number <= 10; number++) {
+      await add.click();
+      await editor.fill(`Sheet ${number}`);
+    }
+    assert.equal(await tabs.count(), 10);
+    await add.click();
+    assert.match(await page.locator("#site-banner-message").textContent(), /All 10 note tabs are in use/);
+    assert.equal(await tabs.count(), 10);
+    await saved();
+    await page.reload();
+    await editor.waitFor();
+    assert.equal(await tabs.count(), 10);
+    assert.equal(await editor.innerText(), "Sheet 10");
+  }, { viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  await check("desktop Notebook lists notes on the right and clears or deletes them from their tabs", async (page) => {
+    await page.goto(origin + "#notes");
+    const editor = page.locator(".notes-editor[contenteditable=true]");
+    const list = page.locator(".notes-sidebar").getByRole("tablist");
+    const add = page.getByRole("button", { name: "New note" });
+    await editor.waitFor();
+    assert.equal(await list.getAttribute("aria-orientation"), "vertical");
+    assert.ok((await list.boundingBox()).x > (await editor.boundingBox()).x);
+    const info = page.locator(".drawer-topbar").getByRole("button", { name: "Note formatting and storage information" });
+    const menu = page.locator(".drawer-topbar .notes-export");
+    const close = page.locator("#close-drawer");
+    assert.ok((await info.boundingBox()).x < (await menu.boundingBox()).x);
+    assert.ok((await menu.boundingBox()).x < (await close.boundingBox()).x);
+    await info.hover();
+    await page.getByRole("region", { name: "About your notes" }).waitFor();
+
+    await editor.fill("First note");
+    await add.click();
+    await editor.fill("Second note");
+    const selected = list.getByRole("tab", { selected: true });
+    await selected.press("ArrowUp");
+    assert.equal(await editor.innerText(), "First note");
+    await list.getByRole("button", { name: "Clear First note" }).click();
+    await page.getByRole("dialog", { name: "Clear the first note?" }).getByRole("button", { name: "Clear note" }).click();
+    await page.waitForFunction(() => document.querySelector(".notes-editor").textContent === "");
+    assert.equal(await list.getByRole("tab").count(), 2);
+    assert.equal(await selected.textContent(), "Note 1");
+
+    await list.getByRole("button", { name: "Delete Second note" }).click();
+    const confirmation = page.getByRole("dialog", { name: "Delete this note?" });
+    await confirmation.getByRole("button", { name: "Cancel" }).click();
+    assert.equal(await list.getByRole("tab").count(), 2);
+    await list.getByRole("button", { name: "Delete Second note" }).click();
+    await confirmation.getByRole("button", { name: "Delete note" }).click();
+    await list.getByRole("tab", { name: "Second note" }).waitFor({ state: "detached" });
+    await page.waitForFunction(() => document.querySelector(".notes-status").textContent === "Saved in this browser");
+    await page.reload();
+    await editor.waitFor();
+    assert.equal(await list.getByRole("tab").count(), 1);
+    assert.equal(await list.getByRole("tab").textContent(), "Note 1");
+  });
+
+  await check("the desktop book notebook opens on the default note and switches via the header dropdown", async (page) => {
+    await page.goto(origin + "#notes");
+    const editor = page.locator(".notes-editor[contenteditable=true]");
+    await editor.fill("Default sheet");
+    await page.getByRole("button", { name: "New note" }).click();
+    await editor.fill("Workspace sheet");
+    await page.waitForFunction(() => document.querySelector(".notes-status").textContent === "Saved in this browser");
+    await page.goto(origin + path);
+    await page.locator(".book-overlay[data-layout-pending=false]").waitFor();
+    await page.locator(".book-notes").click();
+    await editor.waitFor();
+    const dropdown = page.locator(".drawer-topbar .notes-picker[data-layout=menu]");
+    assert.equal(await editor.innerText(), "Default sheet");
+    assert.equal(await dropdown.evaluate((node) => node.open), false);
+    await dropdown.locator("summary").click();
+    await dropdown.getByRole("tab", { name: "Workspace sheet" }).click();
+    assert.equal(await editor.innerText(), "Workspace sheet");
+    assert.equal(await dropdown.evaluate((node) => node.open), false);
+    await page.locator("#close-drawer").click();
+    await page.locator(".book-notes").click();
+    await editor.waitFor();
+    assert.equal(await editor.innerText(), "Default sheet");
+    await page.goto(origin + "#notes");
+    await editor.waitFor();
+    assert.equal(await editor.innerText(), "Workspace sheet");
+  });
 
   await check("notes follow the reader theme and preserve a custom color across reloads", async (page) => {
     await page.goto(origin + path);

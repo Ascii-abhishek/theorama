@@ -28,14 +28,14 @@ export function cardHTML(idea, base, featured = false, assets = "") {
   const linkClass = featured ? "feature-open" : "idea-card-open";
   return `<article class="${cardClass} ${color}" data-idea-id="${escape(idea.id)}">
     <a class="${linkClass}" href="${href}">
-      <div class="plate-frame">${atlasPlate(idea.illustration, assets, !featured)}
-        ${featured ? '<span class="daily-ribbon"><span aria-hidden="true">✦</span> Daily draw</span>' : ""}
-      </div>
-      <div class="idea-card-info">
+      <div class="card-heading">
         <p class="card-category">${category}</p>
         <h3>${title}</h3>
-        <p class="card-description">${escape(idea.description)}</p>
       </div>
+      <div class="plate-frame">${atlasPlate(idea.illustration, assets, true)}
+        ${featured ? '<span class="daily-ribbon"><span aria-hidden="true">✦</span> Daily draw</span>' : ""}
+      </div>
+      <p class="card-description">${escape(idea.description)}</p>
       <div class="card-foot"><span>${escape(idea.minutes)} min read</span>${featured ? `<span class="feature-open-label">Read this idea ${arrowIcon}</span>` : arrowIcon}</div>
     </a>${readButton(idea)}
   </article>`;

@@ -11,41 +11,85 @@ function readingSample(view) {
     : `<span class="sample-article"><span class="sample-scroll">${page}${page}</span></span>`;
 }
 
-export function createDrawer({ overlays, appearance, assets, notice }) {
+export function createDrawer({ overlays, appearance, assets, notice, onExitWorkspace }) {
   const drawer = document.getElementById("drawer");
   const backdrop = document.getElementById("drawer-backdrop");
   const content = document.getElementById("drawer-content");
+  const main = document.getElementById("main");
+  const tabs = document.getElementById("drawer-tabs");
+  const title = document.getElementById("drawer-label");
   const closeButton = document.getElementById("close-drawer");
-  let active = "", request = 0, notes;
+  const nav = document.querySelector(".header-actions");
+  const catalog = nav.querySelector(".catalog-link");
+  let active = "", workspace = false, previousInert, request = 0, notes;
   const closeListeners = new Set();
 
-  function close() {
+  function selectNav(pane) {
+    nav.querySelector("[aria-current]")?.removeAttribute("aria-current");
+    const selected = pane ? nav.querySelector(`[data-pane="${pane}"]`) : document.body.hasAttribute("data-catalog") && catalog;
+    if (selected) selected.setAttribute("aria-current", "page");
+  }
+  selectNav();
+
+  function close({ restoreFocus = true } = {}) {
     if (!active) return;
-    if (active === "notes") void notes?.flush();
+    if (active === "notes") notes?.dismiss();
+    const previous = active;
     active = "";
     request++;
     backdrop.hidden = true;
-    drawer.classList.remove("is-notes", "is-appearance", "is-about");
-    overlays.hide(drawer);
+    if (workspace) {
+      workspace = false;
+      drawer.hidden = true;
+      main.inert = previousInert;
+      delete document.body.dataset.workspace;
+      delete document.body.dataset.notebookKeyboard;
+      selectNav();
+      if (restoreFocus) nav.querySelector(`[data-pane="${previous}"]`)?.focus({ preventScroll: true });
+    } else {
+      overlays.hide(drawer);
+    }
+    drawer.classList.remove("is-notes", "is-appearance", "is-about", "is-workspace");
+    tabs.hidden = true;
+    tabs.replaceChildren();
     delete drawer.dataset.noteTheme;
     delete drawer.dataset.noteColor;
     for (const listener of closeListeners) listener();
+  }
+
+  function dismiss() {
+    if (workspace) onExitWorkspace();
+    else close();
   }
 
   function fitNotesViewport() {
     if (active !== "notes" || !window.visualViewport) return;
     drawer.style.setProperty("--notes-viewport-height", `${visualViewport.height}px`);
     drawer.style.setProperty("--notes-viewport-top", `${visualViewport.offsetTop}px`);
+    if (workspace) {
+      document.body.toggleAttribute("data-notebook-keyboard", visualViewport.height + 120 < document.documentElement.clientHeight);
+    }
   }
   window.visualViewport?.addEventListener("resize", fitNotesViewport);
   window.visualViewport?.addEventListener("scroll", fitNotesViewport);
 
-  function open(pane, excerpt, { theme } = {}) {
+  function open(pane, excerpt, { theme, full = false, defaultNote = false } = {}) {
     if (!Object.hasOwn(label, pane)) return;
-    if (active) close();
+    if (active === pane && workspace && full) return;
+    if (active) close({ restoreFocus: false });
     active = pane;
+    workspace = full;
     const token = ++request;
-    document.getElementById("drawer-label").textContent = label[pane];
+    title.textContent = label[pane];
+    drawer.setAttribute("role", full ? "main" : "dialog");
+    drawer.classList.toggle("is-workspace", full);
+    if (full) {
+      drawer.removeAttribute("aria-modal");
+      previousInert = main.inert;
+      main.inert = true;
+      document.body.dataset.workspace = pane;
+      selectNav(pane);
+    }
     const isNotes = pane === "notes";
     drawer.classList.add(`is-${pane}`);
     if (isNotes) {
@@ -66,13 +110,18 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
         </div>
       </article>`;
     }
-    backdrop.hidden = false;
-    overlays.show(drawer, { close, initialFocus: closeButton });
+    if (full) {
+      drawer.hidden = false;
+      drawer.focus({ preventScroll: true });
+    } else {
+      backdrop.hidden = false;
+      overlays.show(drawer, { close, initialFocus: closeButton });
+    }
     content.scrollTop = 0;
-    if (isNotes) void openNotes(token, excerpt, theme);
+    if (isNotes) void openNotes(token, excerpt, { theme, defaultNote });
   }
 
-  async function openNotes(token, excerpt, theme) {
+  async function openNotes(token, excerpt, options) {
     let moduleUnavailable = false;
     try {
       const moduleLoad = import("./notes.js").catch((error) => {
@@ -81,8 +130,9 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
       });
       const [module] = await Promise.all([moduleLoad, loadStyles(assets + "src/styles/notes.css")]);
       if (token !== request) return;
-      notes ??= module.createNotes({ onNotice: notice });
-      await notes.mount(content, excerpt);
+      notes ??= module.createNotes({ drawer, onNotice: notice });
+      tabs.hidden = false;
+      await notes.mount(content, tabs, excerpt, options);
     } catch {
       if (token !== request) return;
       content.innerHTML = '<div class="utility-content"><p role="status">Notes could not open.</p><button type="button" class="primary-button"></button></div>';
@@ -90,7 +140,11 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
       button.textContent = moduleUnavailable ? "Reload to retry" : "Try again";
       button.addEventListener("click", () => {
         if (moduleUnavailable) location.reload();
-        else open("notes", excerpt, { theme });
+        else {
+          const full = workspace;
+          close({ restoreFocus: false });
+          open("notes", excerpt, { ...options, full });
+        }
       });
       notice("Notes could not open. You can retry from the panel.", { type: "error" });
     }
@@ -100,6 +154,7 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
     const { theme, font, view, size } = appearance.get();
     content.innerHTML = `<div class="utility-content appearance-content">
       <div class="appearance-settings">
+      <div class="appearance-preferences">
       <h2>Set the scene</h2>
       <section class="setting-group" aria-labelledby="mood-title">
         <div class="setting-heading"><h3 id="mood-title">The mood</h3></div>
@@ -113,7 +168,8 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
         <div class="setting-heading"><label id="text-size-title" for="reading-text-size">Text size</label></div>
         <div class="reading-size-control"><input id="reading-text-size" class="reading-size-slider" type="range" min="15" max="24" step="1" value="${size}" aria-describedby="reading-text-size-value" /><output id="reading-text-size-value" for="reading-text-size">${size} px</output></div>
       </section>
-      <section class="setting-group" aria-labelledby="reading-view-title">
+      </div>
+      <section class="setting-group appearance-reading" aria-labelledby="reading-view-title">
         <div class="setting-heading"><h3 id="reading-view-title">The style</h3></div>
         <div class="reading-style-options" data-reader-font="${font}" style="--reading-size: calc(${size}px * var(--cursive-factor, 1))">${[["book", "Book", "A page at a time"], ["text", "Article", "One easy scroll"]].map(([id, name, detail]) => `<button type="button" class="reading-style-option" data-view-option="${id}" aria-pressed="${view === id}"><span class="reading-style-art" aria-hidden="true">${readingSample(id)}</span><span class="reading-style-name">${name}<span class="reading-style-check" aria-hidden="true">✓</span></span><span class="reading-style-detail">${detail}</span></button>`).join("")}</div>
       </section>
@@ -148,7 +204,24 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
       button.setAttribute("aria-pressed", String(button === option)));
     if (!saved) notice("Appearance changed for this visit. Browser storage is unavailable.", { type: "error" });
   });
-  closeButton.addEventListener("click", close);
+  closeButton.addEventListener("click", dismiss);
   backdrop.addEventListener("click", close);
-  return { open, close, subscribeClose: (listener) => closeListeners.add(listener), isOpen: () => Boolean(active), canRefresh: () => notes?.canRefresh() ?? true };
+  document.addEventListener("keydown", (event) => {
+    if (workspace && event.key === "Escape" && !event.defaultPrevented) {
+      event.preventDefault();
+      dismiss();
+    }
+  });
+  document.querySelector(".skip-link").addEventListener("click", (event) => {
+    if (!workspace) return;
+    event.preventDefault();
+    drawer.focus({ preventScroll: true });
+  });
+  return {
+    open, close,
+    subscribeClose: (listener) => closeListeners.add(listener),
+    isOpen: () => Boolean(active),
+    isWorkspace: () => workspace,
+    canRefresh: () => notes?.canRefresh() ?? true,
+  };
 }

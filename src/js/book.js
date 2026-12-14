@@ -8,6 +8,7 @@ import { SECTION_KINDS, readingMinutes, sectionAnchor, sourceURL } from "./conte
 import { createReadingTools, styleReadingView } from "./reading-tools.js";
 import { mountSelectionNote } from "./selection-note.js";
 import { activateAnimations, stopAnimations, visualHTML } from "./idea-media.js";
+import { openCover } from "./reader-entrance.js";
 
 const arrow = (direction) =>
   `<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="${direction === "previous" ? "m14 5-7 7 7 7M7 12h13" : "m10 5 7 7-7 7M17 12H4"}"/></svg>`;
@@ -27,7 +28,17 @@ export function createBookReader({
 } = {}) {
   const mount = document.getElementById("book-root");
   if (!mount || !overlays || !window.ResizeObserver) throw new Error("The animated reader is unavailable.");
-  mount.innerHTML = `<div class="book-overlay" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title" tabindex="-1" hidden><h2 class="sr-only book-dialog-title" id="book-dialog-title"></h2><div class="book-stage"><div class="book-spread"><div class="book-leaves"></div><button class="book-turn book-previous" aria-label="Previous page" title="Previous page">${arrow("previous")}</button><button class="book-turn book-next" aria-label="Next page" title="Next page">${arrow("next")}</button></div><p class="sr-only book-announcement" role="status" aria-live="polite"></p></div></div>`;
+  mount.innerHTML = `<div class="book-overlay" role="dialog" aria-modal="true" aria-labelledby="book-dialog-title" tabindex="-1" hidden>
+    <header class="reader-bar"><h2 class="reader-bar-title sr-only" id="book-dialog-title"></h2></header>
+    <div class="book-stage">
+      <div class="book-spread">
+        <div class="book-leaves"></div>
+        <button class="book-turn book-previous" aria-label="Previous page" title="Previous page">${arrow("previous")}</button>
+        <button class="book-turn book-next" aria-label="Next page" title="Next page">${arrow("next")}</button>
+      </div>
+      <p class="sr-only book-announcement" role="status" aria-live="polite"></p>
+    </div>
+  </div>`;
   const overlay = mount.querySelector(".book-overlay");
   const stage = mount.querySelector(".book-stage");
   const spread = mount.querySelector(".book-spread");
@@ -36,7 +47,7 @@ export function createBookReader({
   const tools = createReadingTools({
     mode: "book", onChange: onSettings, onClose: close, onNotes: openNotes, onRead, speech, onAppearance,
   });
-  overlay.append(tools.element);
+  overlay.querySelector(".reader-bar").append(tools.element);
   const selection = mountSelectionNote({
     scope: spread, mount: overlay,
     isActive: () => Boolean(article && !overlay.hidden && !overlay.inert && engine?.idle()),
@@ -69,6 +80,7 @@ export function createBookReader({
   let completionReported = false;
   let layoutPages = [];
   let layoutFrame = 0;
+  let finishEntrance;
 
   function setSettings(next) {
     const reflow = settings && (settings.size !== next.size || settings.font !== next.font);
@@ -429,6 +441,8 @@ export function createBookReader({
 
   function close({ notify = true } = {}) {
     if (overlay.hidden) return;
+    finishEntrance?.();
+    finishEntrance = undefined;
     selection.clear();
     checkCompletion();
     cancelAnimationFrame(resizeFrame);
@@ -440,7 +454,7 @@ export function createBookReader({
     if (notify) onClose();
   }
 
-  function open(idea, { assetBase: mediaBase, anchor, returnFocus } = {}) {
+  function open(idea, { assetBase: mediaBase, anchor, returnFocus, entrance } = {}) {
     destroyEngine();
     article = idea;
     minutes = readingMinutes(idea);
@@ -457,12 +471,15 @@ export function createBookReader({
       close({ notify: false });
       throw error;
     }
+    if (entrance && !reducedMotion()) {
+      finishEntrance = openCover({ overlay, stage, spread, entry: entrance, idea, minutes, single: media.matches });
+    }
   }
 
   previousButton.addEventListener("click", () => turn(-1));
   nextButton.addEventListener("click", () => turn(1));
   overlay.addEventListener("keydown", (event) => {
-    if (event.defaultPrevented || overlay.inert) return;
+    if (event.defaultPrevented || event.altKey || overlay.inert) return;
     if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
       event.preventDefault();
       turn(event.key === "ArrowRight" ? 1 : -1);
@@ -477,6 +494,7 @@ export function createBookReader({
       !engine ||
       pointer ||
       !engine.idle() ||
+      !event.isPrimary ||
       event.button !== 0 ||
       event.target.closest("button,a")
     )
@@ -498,6 +516,7 @@ export function createBookReader({
       latest: localPoint(event, bounds),
       direction,
       mouse,
+      touch: event.pointerType === "touch",
       atEdge,
       dragging: false,
     };
@@ -542,11 +561,14 @@ export function createBookReader({
       }
       pointer.direction = direction;
       pointer.dragging = true;
+      // Touch already has implicit pointer capture on the element it started on.
+      if (pointer.touch) return;
       spread.setPointerCapture(event.pointerId);
       window.getSelection()?.removeAllRanges();
       spread.classList.add("book-is-dragging");
       if (!reducedMotion()) engine.startDrag(pointer.start);
     }
+    if (pointer.touch) return;
     pointer.latest = point;
     if (event.cancelable) event.preventDefault();
     if (!reducedMotion() && !inputFrame)
@@ -567,6 +589,15 @@ export function createBookReader({
       if (gesture.atEdge && !cancelled && performance.now() - gesture.started < 250 && window.getSelection()?.isCollapsed) turn(gesture.direction);
       return;
     }
+    if (gesture.touch) {
+      // Use the same turn as the buttons so a swipe can start anywhere on a leaf.
+      const point = localPoint(event, gesture.bounds);
+      const dx = point.x - gesture.start.x;
+      const dy = point.y - gesture.start.y;
+      if (!cancelled && -gesture.direction * dx >= 45 && Math.abs(dx) >= Math.abs(dy) * 1.2)
+        turn(gesture.direction);
+      return;
+    }
     if (reducedMotion()) {
       if (!cancelled && Math.abs(gesture.latest.x - gesture.start.x) > 45)
         turn(gesture.direction);
@@ -580,9 +611,9 @@ export function createBookReader({
   }
   spread.addEventListener("pointerup", (event) => endPointer(event));
   spread.addEventListener("pointercancel", (event) => endPointer(event, true));
-  spread.addEventListener("lostpointercapture", (event) =>
-    endPointer(event, true),
-  );
+  spread.addEventListener("lostpointercapture", (event) => {
+    if (event.target === spread) endPointer(event, true);
+  });
 
   const resizeObserver = new ResizeObserver(() => {
     if (overlay.hidden) return;

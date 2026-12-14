@@ -14,7 +14,7 @@ export function fill(template, fields) {
   });
 }
 
-export function renderPage(template, { title, summary = description, canonical, base, assets, pageData = "", earlyScript = "", main, noindex = false }) {
+export function renderPage(template, { title, summary = description, canonical, base, assets, pageData = "", earlyScript = "", readerId = "", main, noindex = false }) {
   return fill(template, {
     TITLE: escape(title),
     DESCRIPTION: escape(summary),
@@ -22,7 +22,7 @@ export function renderPage(template, { title, summary = description, canonical, 
       canonical ? `<link rel="canonical" href="${escape(canonical)}" />` : "",
       noindex ? '<meta name="robots" content="noindex" />' : "",
     ].join("\n    "),
-    EARLY_SCRIPT: earlyScript ? `<script>${earlyScript}</script>` : "",
+    EARLY_SCRIPT: earlyScript ? `<script data-assets="${escape(assets)}" data-reader-id="${escape(readerId)}">${earlyScript}</script>` : "",
     BASE: escape(base),
     ASSETS: escape(assets),
     PAGE_DATA: pageData,
@@ -52,7 +52,7 @@ function renderHeroArt(assets) {
   function leaf([file, title, alt], side) {
     const url = escape(assets) + "assets/atlas/" + file;
     return `<figure class="frontispiece-leaf${side === "left" ? " facing-plate" : ""}">
-      <img class="frontispiece" src="${url}.webp" srcset="${url}-small.webp 720w, ${url}.webp 1480w" sizes="(max-width: 600px) 92vw, (max-width: 1500px) 44vw, 700px" width="1480" height="987" alt="${escape(alt)}"${side === "opening" ? ' fetchpriority="high"' : ""} />
+      <img class="frontispiece" src="${url}.webp" srcset="${url}-small.webp 720w, ${url}.webp 1180w" sizes="(max-width: 600px) 92vw, (max-width: 1500px) 44vw, 700px" width="1180" height="787" alt="${escape(alt)}" decoding="async" fetchpriority="${side === "opening" ? "high" : "low"}" />
       <figcaption>${escape(title)}</figcaption>
     </figure>`;
   }
@@ -62,6 +62,7 @@ function renderHeroArt(assets) {
     <div class="plate-controls" role="group" aria-label="Artwork navigation" hidden>
       <button type="button" class="plate-home" aria-label="Return to the opening spread" title="Return to the opening spread" aria-controls="hero-art" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9m-8 11v-6h4v6"/></svg></button>
       <span class="plate-number" aria-hidden="true">1 / ${total}</span>
+      <span class="plate-progress" aria-hidden="true"><span class="reader-spinner"></span> Opening spread…</span>
       <button type="button" class="plate-prev" aria-label="Previous spread" title="Previous spread" aria-controls="hero-art" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
       <button type="button" class="plate-next" aria-label="Next spread" title="Next spread" aria-controls="hero-art"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <span class="sr-only plate-announcement" role="status">Spread 1 of ${total}. Sun &amp; Moon.</span>
