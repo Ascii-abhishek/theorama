@@ -294,7 +294,7 @@ button svg {
 .drawer-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 20;
+  z-index: 70;
   background: #22271d26;
   animation: fade-in 0.2s ease;
 }
@@ -304,7 +304,7 @@ button svg {
   width: 44%;
   min-width: 500px;
   max-width: 680px;
-  z-index: 30;
+  z-index: 80;
   background: var(--paper);
   border-left: 1px solid var(--ink);
   box-shadow: -10px 0 50px #262c2514;
@@ -326,14 +326,12 @@ button svg {
   letter-spacing: 1.8px;
   margin: 0;
 }
-#drawer-label { color: var(--ink); font: 500 19px var(--sans); }
+#drawer-label { color: var(--ink); font: 500 19px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
 .drawer-topbar .close-button { flex-shrink: 0; }
 .close-button {
   width: 33px;
   height: 33px;
 }
-.drawer-backdrop.is-notes { z-index: 70; }
-.drawer.is-notes { z-index: 80; }
 .close-button svg {
   width: 17px;
   height: 17px;
@@ -523,7 +521,6 @@ html[data-theme="rose"], [data-reader-theme="rose"], .drawer[data-note-theme="ro
 
 
 .drawer.is-appearance {
-  z-index: 80;
   --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --serif: var(--sans);
   --mono: var(--sans);
@@ -532,7 +529,6 @@ html[data-theme="rose"], [data-reader-theme="rose"], .drawer[data-note-theme="ro
   --label-font: var(--sans);
   font-family: var(--sans);
 }
-.drawer-backdrop.is-appearance { z-index: 70; }
 .drawer.is-appearance .utility-content h2 { font-size: 30px; font-weight: 500; letter-spacing: -.6px; }
 .utility-content.appearance-content { width: 100%; padding: 0; }
 .appearance-settings { padding: 24px 32px 12px; }

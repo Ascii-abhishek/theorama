@@ -7,8 +7,27 @@
   color-scheme: light;
 }
 .drawer.is-notes[data-note-color="gray"], .drawer.is-notes[data-note-color="custom"][data-note-scheme="dark"] { color-scheme: dark; }
-.drawer.is-notes .drawer-scroll { display: flex; min-height: 0; overflow: hidden; }
-.notes-content { position: relative; display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0; container-type: inline-size; }
+.drawer.is-notes .drawer-scroll {
+  display: flex; min-height: 0; overflow: hidden;
+  padding: clamp(5px, 1.3vw, 14px);
+  padding-bottom: max(clamp(5px, 1.3vw, 14px), env(safe-area-inset-bottom));
+  background: var(--weave), var(--desk);
+}
+.is-notes .drawer-scroll > .utility-content { width: 100%; background: var(--paper); }
+.notes-content {
+  --writing-margin: clamp(18px, 3vw, 38px);
+  position: relative; isolation: isolate; container-type: inline-size;
+  display: flex; flex-direction: column; width: 100%; min-width: 0; min-height: 0;
+  padding-block: clamp(12px, 2.3vh, 24px);
+}
+.notes-content::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: var(--fibres),
+    radial-gradient(ellipse at 0 8%, #a16e371c, transparent 48%),
+    linear-gradient(95deg, #936f3a32, transparent 8% 95%, #936f3a24), var(--paper);
+  box-shadow: inset 0 0 18px #84613735;
+  mask: url("../../assets/atlas/deckled-paper.svg") center / 100% 100% no-repeat;
+}
 .notes-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 var(--writing-margin); padding: 5px 0; border-block: 1px solid var(--line); flex-shrink: 0; }
 .notes-colors, .notes-type { display: flex; align-items: center; gap: 3px; }
 .notes-swatch { display: grid; place-items: center; width: 32px; height: 36px; padding: 0; border-radius: 50%; }
@@ -42,12 +61,15 @@
 .notes-font::after { content: "↻"; margin-left: 8px; opacity: .55; }
 .notes-color-select { display: none; max-width: 130px; }
 .notes-paper {
+  --rule-position: max(11px, calc(var(--writing-margin) - 13px));
+  --margin-rule: color-mix(in srgb, var(--ink) 18%, transparent);
   flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin;
   color: var(--ink);
-  background: linear-gradient(to right, transparent calc(var(--writing-margin) - 13px),
-    color-mix(in srgb, var(--ink) 18%, transparent) calc(var(--writing-margin) - 13px) calc(var(--writing-margin) - 12px),
-    transparent calc(var(--writing-margin) - 12px));
+  background: linear-gradient(to right, transparent var(--rule-position),
+    var(--margin-rule) var(--rule-position) calc(var(--rule-position) + 2px),
+    transparent calc(var(--rule-position) + 2px));
 }
+.notes-paper:focus-within { --margin-rule: color-mix(in srgb, var(--ink) 65%, transparent); }
 .notes-editor { min-height: 100%; padding: 14px var(--writing-margin) 20px; line-height: 1.75;
   background: repeating-linear-gradient(to bottom, transparent 0 calc(1lh - 1px), color-mix(in srgb, var(--ink) 13%, transparent) calc(1lh - 1px) 1lh) content-box;
   overflow-wrap: anywhere; white-space: pre-wrap; outline: none; --sans: "DM Sans", Arial, sans-serif; --serif: "Instrument Serif", Georgia, serif; --mono: "DM Mono", monospace; }
@@ -83,5 +105,4 @@
   .notes-type { grid-column: 1 / -1; width: 100%; }
   .notes-type > * { flex: 1; }
 }
-.notes-editor:focus-visible { box-shadow: inset 2px 0 var(--line); }
 .notes-swatch:focus-visible, .notes-controls :focus-visible, .notes-footer :focus-visible { outline-color: var(--ink); }

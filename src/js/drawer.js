@@ -26,7 +26,6 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
     request++;
     backdrop.hidden = true;
     drawer.classList.remove("is-notes", "is-appearance", "is-about");
-    backdrop.classList.remove("is-notes", "is-appearance", "is-about");
     overlays.hide(drawer);
     delete drawer.dataset.noteTheme;
     delete drawer.dataset.noteColor;
@@ -49,7 +48,6 @@ export function createDrawer({ overlays, appearance, assets, notice }) {
     document.getElementById("drawer-label").textContent = label[pane];
     const isNotes = pane === "notes";
     drawer.classList.add(`is-${pane}`);
-    backdrop.classList.add(`is-${pane}`);
     if (isNotes) {
       drawer.dataset.noteTheme = theme ?? appearance.get().theme;
       drawer.dataset.noteColor = "theme";

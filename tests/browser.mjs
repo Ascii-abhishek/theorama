@@ -621,7 +621,32 @@ try {
     assert.equal(await toggle.getAttribute("aria-pressed"), "false");
   });
 
-  await check("the notebook scroll fits its writing tools on a narrow phone", async (page) => {
+  await check("Notebook and About use the Appearance drawer on desktop and phone", async (page) => {
+    await page.goto(origin);
+    for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+      await page.setViewportSize(viewport);
+      let reference;
+      for (const pane of ["appearance", "notes", "about"]) {
+        await page.locator(`[data-pane=${pane}]`).click();
+        if (pane === "notes") await page.locator(".notes-editor[contenteditable=true]").waitFor();
+        const drawer = page.getByRole("dialog");
+        const bounds = await drawer.boundingBox();
+        const header = await drawer.locator(".drawer-topbar").boundingBox();
+        if (pane === "appearance") {
+          assert.equal(bounds.y, 0);
+          assert.equal(bounds.height, viewport.height);
+          assert.equal(bounds.x > 0, viewport.width > 580);
+          reference = [bounds, header];
+        } else {
+          assert.deepEqual([bounds, header], reference);
+        }
+        await page.keyboard.press("Escape");
+        assert.equal(await page.evaluate(() => document.activeElement.dataset.pane), pane);
+      }
+    }
+  });
+
+  await check("the notebook pane fits its writing tools on a narrow phone", async (page) => {
     await page.goto(origin + "#notes");
     const editor = page.locator(".notes-editor[contenteditable=true]");
     await editor.waitFor();
