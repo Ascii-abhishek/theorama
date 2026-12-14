@@ -735,3 +735,11 @@
 .book-references h3 { border-bottom: 1px solid var(--line); padding-bottom: .6rem; }
 .book-references ol { list-style: decimal; }
 .book-references .book-source-link { font-size: .92em; margin: 0; }
+.book-cover .book-artwork:has(.atlas-plate) {
+  width: min(80%, 345px);
+  border: 1px solid var(--line);
+  background: var(--paper);
+  padding: 4px;
+  border-radius: 2px;
+}
+.book-cover .book-artwork:has(.atlas-plate)::before { content: none; }

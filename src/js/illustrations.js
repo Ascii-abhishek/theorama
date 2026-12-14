@@ -1,3 +1,5 @@
+import { escapeHTML } from "./html.js";
+
 // Original, code-native editorial illustrations. All ink follows CSS currentColor.
 const star = (x, y, r = 5) =>
   `<path d="M${x - r} ${y}h${r * 2}M${x} ${y - r}v${r * 2}"/>`;
@@ -113,4 +115,16 @@ export const hasIllustration = (id) => Object.hasOwn(drawings, id);
 export function illustration(id, className = "") {
   const safeClass = String(className).replace(/["<>&]/g, "");
   return `<svg class="idea-illustration ${safeClass}" viewBox="0 0 200 180" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${hasIllustration(id) ? drawings[id] : drawings["butterfly-effect"]}</svg>`;
+}
+
+// The painted plates are decorative covers. Diagrams in the text retain their line art.
+const painted = new Set([
+  "butterfly-effect", "entropy", "fermi-paradox", "natural-selection",
+  "game-theory", "parkinsons-law", "occams-razor", "dunning-kruger",
+  "relativity", "godel-incompleteness", "pythagorean-theorem", "pareto-principle",
+]);
+
+export function atlasPlate(id, assets, lazy = false) {
+  if (!painted.has(id)) return illustration(id);
+  return `<img class="atlas-plate" src="${escapeHTML(assets)}assets/atlas/${id}.webp" width="600" height="380" alt="" decoding="async"${lazy ? ' loading="lazy"' : ""} />`;
 }

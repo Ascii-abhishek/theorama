@@ -1,7 +1,7 @@
 import { escapeHTML as escape } from "../src/js/html.js";
 import { FEATURED_ID, PAGE_SIZE, SECTION_KINDS, SUBJECTS, ideaPath, sectionAnchor, sourceURL } from "../src/js/content-model.js";
 import { cardHTML, paginationPaths } from "../src/js/catalog-view.js";
-import { illustration } from "../src/js/illustrations.js";
+import { illustration, atlasPlate } from "../src/js/illustrations.js";
 import { visualHTML } from "../src/js/idea-media.js";
 import { diagram } from "../src/js/article-art.js";
 
@@ -47,13 +47,21 @@ export function renderCatalog(template, { base, assets, list, page, slug, path }
     links.next ? `<a href="${escape(links.next)}" rel="next">Next</a>` : "",
   ].join("");
   return fill(template, {
-    HEADING: escape(slug ? `Explore ${title}` : "Explore Theorama’s collection of ideas"),
+    INTRO: home ? `<section class="atlas-intro" aria-labelledby="atlas-title">
+      <img class="frontispiece" src="${escape(assets)}assets/atlas/frontispiece.webp" srcset="${escape(assets)}assets/atlas/frontispiece-small.webp 720w, ${escape(assets)}assets/atlas/frontispiece.webp 1480w" sizes="(max-width: 580px) 100vw, (max-width: 1500px) 60vw, 884px" width="1480" height="987" alt="" fetchpriority="high" />
+      <div class="intro-copy">
+        <p class="atlas-imprint"><span aria-hidden="true">✦</span> The illustrated atlas</p>
+        <h1 id="atlas-title">A field guide to<br><em>big ideas.</em></h1>
+        <p class="intro-description">Explore the theories, laws, and mental models that help us make sense of the world.</p>
+        <div class="intro-actions"><a href="#collection">Browse ideas <span aria-hidden="true">↓</span></a>
+          <button type="button" id="hero-draw" hidden><span aria-hidden="true">✧</span> Draw an idea</button></div>
+      </div></section>` : "",
+    TITLE_TAG: home ? "h2" : "h1",
     FILTERS: filters,
     FEATURE: featured ? cardHTML(featured, base, true, assets) : "",
-    FEATURE_STATE: featured ? "" : "hidden",
     COLLECTION_TITLE: escape(title),
     COUNT: countLabel(list.length),
-    CARDS: grid.length ? grid.map((idea) => cardHTML(idea, base)).join("") : "<p>No ideas in this subject yet.</p>",
+    CARDS: list.length ? grid.map((idea) => cardHTML(idea, base, false, assets)).join("") : "<p>No ideas in this subject yet.</p>",
     PAGINATION: links.total > 1 ? pagination : "",
     PAGINATION_STATE: links.total > 1 ? "" : "hidden",
   });
@@ -103,7 +111,7 @@ export function renderArticle(idea, { base, assets, minutes, related }) {
           <p class="article-credit">${escape(idea.attribution)} · ${escape(idea.year)} · ${minutes} min read</p>
           <p class="feature-status" id="book-status" role="status" hidden></p>
         </div>
-        <div class="article-art ${escape(idea.color)}">${illustration(idea.illustration)}</div>
+        <div class="article-art ${escape(idea.color)}">${atlasPlate(idea.illustration, assets)}</div>
       </header>
       <div class="article-prose">
         <p class="article-takeaway">${escape(idea.takeaway)}</p>

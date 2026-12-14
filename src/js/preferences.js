@@ -3,7 +3,7 @@ import { READ_VIEW_KEY } from "./reader-route.js";
 const prefix = "theorama:";
 const themes = ["paper", "dusk", "rose"];
 const fonts = ["sans", "serif", "handwritten"];
-const colors = { paper: "#f7f5ed", dusk: "#252b26", rose: "#f8eeec" };
+const colors = { paper: "#f5efdf", dusk: "#252b26", rose: "#f8eeec" };
 
 export function readPreference(key, fallback) {
   try { return JSON.parse(localStorage.getItem(prefix + key)) ?? fallback; }

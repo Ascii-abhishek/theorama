@@ -1,6 +1,6 @@
 import { paginateBook, findAnchorPage } from "./pagination.js";
 import { mountPageTurner } from "./page-turner.js";
-import { illustration } from "./illustrations.js";
+import { illustration, atlasPlate } from "./illustrations.js";
 import { escapeHTML } from "./html.js";
 import { diagram } from "./article-art.js";
 import { SECTION_KINDS, readingMinutes, sectionAnchor, sourceURL } from "./content-model.js";
@@ -181,7 +181,7 @@ export function createBookReader({
       allowScroll: true,
       create: () => element(`<div class="book-cover">
         ${coverLine("p", "cover-category", "book-front-category", `${article.category} · ${article.kind}`)}
-        <div class="book-artwork">${illustration(article.illustration, "book-illustration")}</div>
+        <div class="book-artwork">${atlasPlate(article.illustration, document.body.dataset.assets)}</div>
         ${coverLine("h3", "cover-title", "", article.title)}
         ${coverLine("p", "cover-description", "book-front-description", article.description)}
         ${coverLine("p", "cover-takeaway", "book-front-description", article.takeaway)}

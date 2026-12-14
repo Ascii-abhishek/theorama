@@ -32,7 +32,7 @@ async function publicFiles() {
     "src/vendor/page-flip/LICENSE",
   ]);
   for (const [directory, extension] of [
-    ["src/js", /\.js$/], ["src/styles", /\.css$/], ["assets/fonts", /\.(woff2|txt)$/],
+    ["assets/atlas", /\.webp$/], ["src/js", /\.js$/], ["src/styles", /\.css$/], ["assets/fonts", /\.(woff2|txt)$/],
   ]) {
     for (const entry of await readdir(resolve(root, directory), { withFileTypes: true })) {
       if (entry.isFile() && extension.test(entry.name)) files.add(`${directory}/${entry.name}`);

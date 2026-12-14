@@ -195,7 +195,9 @@ try {
       return page.evaluate(() => ({
         featured: document.querySelector(".featured-card").dataset.ideaId,
         gold: getComputedStyle(document.querySelector(".featured-card")).backgroundImage,
-        size: document.querySelector(".featured-card").getBoundingClientRect().height,
+        featureWidth: document.querySelector(".featured-card").getBoundingClientRect().width,
+        cardWidth: document.querySelector(".idea-card").getBoundingClientRect().width,
+        cover: document.querySelector(".featured-card .atlas-plate").getAttribute("src"),
         tiles: [...document.querySelectorAll(".idea-card")].map((card) => [
           card.dataset.ideaId, getComputedStyle(card).backgroundColor, getComputedStyle(card).color,
         ]),
@@ -207,7 +209,12 @@ try {
     const tomorrow = await selection();
     assert.notEqual(tomorrow.featured, today.featured);
     assert.equal(tomorrow.gold, today.gold);
-    assert.ok(tomorrow.size < 215);
+    assert.ok(Math.abs(tomorrow.featureWidth - tomorrow.cardWidth) < 1);
+    assert.notEqual(tomorrow.cover, today.cover);
+    assert.ok(await page.locator(".featured-card img").evaluate(async (img) => {
+      await img.decode();
+      return img.naturalWidth > 0;
+    }));
     assert.notDeepEqual(tomorrow.tiles, today.tiles);
     await page.locator("[data-pane=appearance]").click();
     await page.locator("[data-theme-option=dusk]").click();

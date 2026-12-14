@@ -3,44 +3,32 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f7f5ed" />
+    <meta name="theme-color" content="#f5efdf" />
     <meta name="description" content="%%DESCRIPTION%%" />
     <title>%%TITLE%%</title>
     %%METADATA%%
     %%EARLY_SCRIPT%%
     <link rel="icon" href="%%ASSETS%%assets/favicon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="%%ASSETS%%src/styles/styles.css" />
+    <link rel="stylesheet" href="%%ASSETS%%src/styles/atlas.css" />
     <script type="module" src="%%ASSETS%%src/js/app.js"></script>
   </head>
   <body data-base="%%BASE%%" data-assets="%%ASSETS%%" %%PAGE_DATA%%>
     <a class="skip-link" href="#main">Skip to content</a>
     <header class="site-header">
-      <a class="wordmark" href="%%BASE%%" aria-label="Theorama home"
-        ><span class="brand-mark" aria-hidden="true">✳</span>theorama<span
-          class="wordmark-period"
-          >.</span
-        ></a
-      >
-      <p class="header-slogan">Stay a little <em>curious.</em></p>
-      <nav class="header-actions" aria-label="Site tools">
-        <button
-          class="icon-button"
-          data-pane="appearance" hidden aria-controls="drawer" aria-haspopup="dialog"
-          aria-label="Appearance"
-          title="Appearance"
-        >
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
-            <circle cx="12" cy="12" r="4" />
-            <path
-              d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"
-            />
-          </svg>
+      <a class="wordmark" href="%%BASE%%" aria-label="Theorama home">
+        <img src="%%ASSETS%%assets/favicon.svg" width="42" height="42" alt="" />Theorama
+      </a>
+      <nav class="header-actions" aria-label="Main navigation">
+        <a class="catalog-link" href="%%BASE%%#collection">Collection</a>
+        <button class="nav-tool" data-pane="notes" hidden aria-label="Your notes" title="Your notes" aria-controls="drawer" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 4.5c2.8-1.3 5.5-.7 8 1 2.5-1.7 5.2-2.3 8-1v14c-2.8-1.3-5.5-.7-8 1-2.5-1.7-5.2-2.3-8-1Zm8 1v14"/></svg><span>Notebook</span>
         </button>
-        <button class="icon-button" data-pane="notes" hidden aria-label="Your notes" title="Your notes" aria-controls="drawer" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 3h14v13l-5 5H5Z"/><path d="M14 21v-5h5M8 8h8m-8 4h6"/></svg>
+        <button class="nav-tool" data-pane="about" hidden aria-label="About Theorama" title="About Theorama" aria-controls="drawer" aria-haspopup="dialog">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-9v.2"/></svg><span>About</span>
         </button>
-        <button class="icon-button more-button" data-pane="about" hidden aria-label="About Theorama" title="About Theorama" aria-controls="drawer" aria-haspopup="dialog">
-          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="12" cy="19" r="1.2"/></svg>
+        <button class="nav-tool appearance-tool" data-pane="appearance" hidden aria-controls="drawer" aria-haspopup="dialog" aria-label="Appearance" title="Appearance">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.4 1.4m11.2 11.2L19 19M5 19l1.4-1.4M17.6 6.4 19 5"/></svg>
         </button>
       </nav>
     </header>

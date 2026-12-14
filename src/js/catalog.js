@@ -8,7 +8,7 @@ export function mountCatalog({ base, assets, reading, notice }) {
   const $ = (id) => document.getElementById(id);
   const search = $("search");
   const grid = $("ideas-grid");
-  const featured = $("featured");
+  const heroDraw = $("hero-draw");
   const pagination = $("catalog-pagination");
   const loading = $("catalog-loading");
   const status = $("catalog-status");
@@ -17,7 +17,7 @@ export function mountCatalog({ base, assets, reading, notice }) {
   const subject = document.body.dataset.subject;
   const homeCount = Number(document.body.dataset.homeCount);
   const original = {
-    grid: grid.innerHTML, featured: featured.innerHTML, count: $("result-count").textContent,
+    grid: grid.innerHTML, count: $("result-count").textContent,
     title: $("collection-title").textContent, pagination: pagination.innerHTML, paginated: !pagination.hidden,
   };
   let hideRead = readPreference("hide-read", false) === true;
@@ -76,18 +76,18 @@ export function mountCatalog({ base, assets, reading, notice }) {
       inSubject(item, subject) && (!hideRead || !reading.has(item.id)) && (!term || item.search.includes(term)));
   };
 
-  const card = (idea, day) => cardHTML(day === undefined ? idea : { ...idea, color: colorForDay(idea.id, day) }, base);
+  const card = (idea, day) => cardHTML(day === undefined ? idea : { ...idea, color: colorForDay(idea.id, day) }, base, false, assets);
 
   function restore() {
-    grid.innerHTML = daily ? daily.cards.map((idea) => card(idea, daily.day)).join("") : original.grid;
-    featured.innerHTML = daily?.featured ? cardHTML(daily.featured, base, true, assets) : original.featured;
-    featured.hidden = !featured.firstElementChild;
+    grid.innerHTML = daily
+      ? cardHTML(daily.featured, base, true, assets) + daily.cards.map((idea) => card(idea, daily.day)).join("")
+      : original.grid;
     $("result-count").textContent = original.count;
     $("collection-title").textContent = original.title;
     $("empty-state").hidden = true;
     pagination.innerHTML = original.pagination;
     pagination.hidden = !original.paginated;
-    surprise.disabled = !grid.querySelector(".idea-card") && featured.hidden;
+    setDrawEnabled(Boolean(grid.querySelector("[data-idea-id]")));
     markButtons();
   }
 
@@ -98,13 +98,11 @@ export function mountCatalog({ base, assets, reading, notice }) {
     const ordered = homeFeature ? [homeFeature, ...items.filter((item) => item !== homeFeature)] : items;
     const feature = page === 1 ? homeFeature : null;
     const visible = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-    featured.innerHTML = feature ? cardHTML(feature, base, true, assets) : "";
-    featured.hidden = !feature;
-    grid.innerHTML = visible.filter((item) => item !== feature).map((item) => card(item, daily?.day)).join("");
+    grid.innerHTML = visible.map((item) => item === feature ? cardHTML(item, base, true, assets) : card(item, daily?.day)).join("");
     $("result-count").textContent = `${items.length} ${items.length === 1 ? "idea" : "ideas"}${hideRead ? " · unread" : ""}`;
     $("collection-title").textContent = query() ? "Search results" : original.title;
     $("empty-state").hidden = items.length > 0;
-    surprise.disabled = items.length === 0;
+    setDrawEnabled(items.length > 0);
     pagination.hidden = total < 2;
     pagination.innerHTML = `${page > 1 ? '<button type="button" data-turn="-1">Previous</button>' : ""}<span>Page ${page} of ${total}</span>${page < total ? '<button type="button" data-turn="1">Next</button>' : ""}`;
     markButtons();
@@ -189,14 +187,18 @@ export function mountCatalog({ base, assets, reading, notice }) {
     $("search-toggle").setAttribute("aria-expanded", String(open));
     search.hidden = !open;
     if (open) {
-      document.querySelector(".toolbar-browse").scrollLeft = 0;
-      search.focus({ preventScroll: true });
+      search.focus();
     } else {
       search.value = "";
       page = 1;
       void render();
       $("search-toggle").focus({ preventScroll: true });
     }
+  }
+
+  function setDrawEnabled(enabled) {
+    surprise.disabled = !enabled;
+    if (heroDraw) heroDraw.disabled = !enabled;
   }
 
   async function chooseIdea() {
@@ -219,6 +221,11 @@ export function mountCatalog({ base, assets, reading, notice }) {
   });
   hideButton.addEventListener("click", () => setHideRead(!hideRead));
   surprise.addEventListener("click", chooseIdea);
+  if (heroDraw) {
+    heroDraw.hidden = false;
+    heroDraw.addEventListener("click", chooseIdea);
+  }
+  setDrawEnabled(Boolean(grid.querySelector("[data-idea-id]")));
   $("reset-search").addEventListener("click", () => {
     search.value = "";
     setHideRead(false);
