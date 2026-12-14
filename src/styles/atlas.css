@@ -185,7 +185,7 @@ body[data-catalog] .catalog-link, .header-actions :is(a,button):hover { backgrou
   border: 0; background: none;
 }
 .plate-controls button::before {
-  content: ""; position: absolute; width: 26px; height: 21px; box-sizing: border-box;
+  content: ""; grid-area: 1 / 1; width: 24px; height: 50px; box-sizing: border-box;
   border: 1px solid #b19568; border-radius: 2px;
   background: var(--weave), #663038; box-shadow: 0 1px 2px #35221f40;
 }
@@ -195,12 +195,12 @@ body[data-catalog] .catalog-link, .header-actions :is(a,button):hover { backgrou
 .plate-controls button:focus-visible::before { outline: 2px solid var(--ink); outline-offset: 2px; }
 .plate-controls button:disabled { opacity: 1; color: #756c59; }
 .plate-controls button:disabled::before { background: var(--fibres), #e4dbc5; border-color: #b8ab90; box-shadow: none; }
-.plate-controls svg { position: relative; width: 15px; height: 15px; }
+.plate-controls svg { position: relative; grid-area: 1 / 1; width: 16px; height: 16px; }
 .plate-controls .plate-home svg { width: 17px; height: 17px; }
-.plate-prev, .plate-home { left: 4px; }
-.plate-prev, .plate-next { bottom: 2px; }
-.plate-next { right: 4px; }
-.plate-home { top: 2px; }
+.plate-controls :is(.plate-prev, .plate-next) { top: 50%; height: 50px; transform: translateY(-50%); }
+.plate-controls .plate-prev { left: 0; padding-right: 20px; }
+.plate-controls .plate-next { right: 0; padding-left: 20px; }
+.plate-home { top: 2px; left: 4px; }
 .plate-number {
   position: absolute; top: 2px; right: clamp(16px, 2vw, 31px);
   min-width: 51px; padding: 9px 7px 14px; text-align: center; white-space: nowrap;
@@ -470,7 +470,6 @@ body:not([data-catalog]):not([data-article]) .missing-page { color: var(--pale);
   .atlas-intro { display: flex; flex-direction: column; padding: 5px 5px 8px 9px; }
   .atlas-facing { order: 2; }
   .intro-copy { padding: 21px 17px 23px; background-image: var(--fibres), linear-gradient(90deg,#a5815030,transparent 6%); }
-  .atlas-intro:has(.plate-controls:not([hidden])) .intro-copy { padding-bottom: 46px; }
   .intro-copy::before { inset: 5px; border-image-width: 13px; }
   .atlas-imprint { margin-bottom: 8px; font-size: 9px; }
   .atlas-intro h1 { font-size: clamp(44px, 11.3vw, 62px); }

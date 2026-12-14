@@ -62,8 +62,8 @@ function renderHeroArt(assets) {
     <div class="plate-controls" role="group" aria-label="Artwork navigation" hidden>
       <button type="button" class="plate-home" aria-label="Return to the opening spread" title="Return to the opening spread" aria-controls="hero-art" hidden><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m3 11 9-8 9 8M6 9v11h12V9m-8 11v-6h4v6"/></svg></button>
       <span class="plate-number" aria-hidden="true">1 / ${total}</span>
-      <button type="button" class="plate-prev" aria-label="Previous spread" title="Previous spread" aria-controls="hero-art" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 12H4m7-7-7 7 7 7"/></svg></button>
-      <button type="button" class="plate-next" aria-label="Next spread" title="Next spread" aria-controls="hero-art"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <button type="button" class="plate-prev" aria-label="Previous spread" title="Previous spread" aria-controls="hero-art" disabled><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <button type="button" class="plate-next" aria-label="Next spread" title="Next spread" aria-controls="hero-art"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
       <span class="sr-only plate-announcement" role="status">Spread 1 of ${total}. Sun &amp; Moon.</span>
     </div>`;
 }
